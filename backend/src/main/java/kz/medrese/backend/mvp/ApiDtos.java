@@ -1,0 +1,44 @@
+package kz.medrese.backend.mvp;
+
+import jakarta.validation.constraints.*;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Map;
+import java.util.Set;
+
+final class ApiDtos {
+    private ApiDtos() { }
+
+    record Register(@NotBlank @Email @Size(max = 255) String email,
+                    @NotBlank @Size(min = 12, max = 128) String password,
+                    @NotBlank @Size(min = 2, max = 160) String fullName) { }
+    record Login(@NotBlank @Size(max = 255) String email,
+                 @NotBlank @Size(max = 128) String password) { }
+    record GroupChange(@NotBlank String groupCode) { }
+    record TeacherGroups(@NotNull Set<String> groupCodes) { }
+    record StatusChange(@NotNull AccountStatus status) { }
+    record RoleChange(@NotNull Role role) { }
+    record LessonInput(@NotNull LessonStatus status, @Size(max = 2000) String teacherNote) { }
+    record ProgressInput(@NotNull LocalDate date, @Min(1) @Max(114) int surah,
+                         @Min(1) int ayahFrom, @Min(1) int ayahTo,
+                         @Min(1) @Max(30) Integer juz,
+                         @NotNull ProgressType type, @NotNull ProgressQuality quality,
+                         @Size(max = 2000) String note) { }
+    record NoteInput(@NotBlank @Size(max = 4000) String text) { }
+
+    record UserView(Long id, String email, String fullName, Role role, AccountStatus status,
+                    Instant createdAt, Instant updatedAt) { }
+    record StudentView(Long id, String email, String fullName, AccountStatus status,
+                       String groupCode, Instant createdAt, Instant updatedAt) { }
+    record LessonView(Long id, Long studentId, LocalDate date, LessonStatus status,
+                      String teacherNote, Long recordedBy, Instant createdAt, Instant updatedAt) { }
+    record ProgressView(Long id, Long studentId, LocalDate date, int surah, int ayahFrom,
+                        int ayahTo, Integer juz, ProgressType type, ProgressQuality quality,
+                        String note, Long recordedBy, Instant createdAt, Instant updatedAt) { }
+    record NoteView(Long id, Long studentId, Long authorId, String text, Instant createdAt) { }
+    record Summary(long totalStudents, Map<String, Long> studentsPerGroup,
+                   Map<LessonStatus, Long> today, Map<LessonStatus, Long> week,
+                   Map<LessonStatus, Long> month) { }
+    record OwnSummary(long progressEntries, Map<LessonStatus, Long> week,
+                      Map<LessonStatus, Long> month) { }
+}

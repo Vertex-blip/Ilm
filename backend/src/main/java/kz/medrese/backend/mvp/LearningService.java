@@ -1,0 +1,178 @@
+package kz.medrese.backend.mvp;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class LearningService {
+    static final ZoneId SCHOOL_ZONE = ZoneId.of("Asia/Qyzylorda");
+
+    private final AuthService auth;
+    private final StudentService students;
+    private final UserRepository users;
+    private final LessonRepository lessons;
+    private final ProgressRepository progress;
+    private final NoteRepository notes;
+    private final AuditService audit;
+
+    LearningService(AuthService auth, StudentService students, UserRepository users,
+                    LessonRepository lessons, ProgressRepository progress, NoteRepository notes, AuditService audit) {
+        this.auth = auth;
+        this.students = students;
+        this.users = users;
+        this.lessons = lessons;
+        this.progress = progress;
+        this.notes = notes;
+        this.audit = audit;
+    }
+
+    @Transactional(readOnly = true)
+    List<ApiDtos.LessonView> ownLessons() {
+        User student = ownStudent();
+        return lessons.findByStudentIdOrderByDateDesc(student.id).stream().map(LearningService::lessonView).toList();
+    }
+
+    @Transactional(readOnly = true)
+    List<ApiDtos.LessonView> studentLessons(Long studentId) {
+        students.authorize(studentId);
+        return lessons.findByStudentIdOrderByDateDesc(studentId).stream().map(LearningService::lessonView).toList();
+    }
+
+    @Transactional
+    ApiDtos.LessonView putLesson(Long studentId, LocalDate date, ApiDtos.LessonInput input) {
+        User actor = auth.current();
+        requireActiveStudent(studentId);
+        validateDate(date);
+        DailyLesson lesson = lessons.findByStudentIdAndDate(studentId, date).orElse(null);
+        String action;
+        if (lesson == null) {
+            lesson = new DailyLesson();
+            lesson.studentId = studentId;
+            lesson.date = date;
+            action = "LESSON_CREATED";
+        } else {
+            action = "LESSON_UPDATED";
+        }
+        lesson.status = input.status();
+        lesson.teacherNote = input.teacherNote();
+        lesson.recordedBy = actor.id;
+        lessons.save(lesson);
+        audit.record(actor.id, action, "DAILY_LESSON", lesson.id);
+        return lessonView(lesson);
+    }
+
+    @Transactional(readOnly = true)
+    List<ApiDtos.ProgressView> ownProgress() {
+        User student = ownStudent();
+        return progress.findByStudentIdOrderByDateDescIdDesc(student.id).stream()
+                .map(LearningService::progressView).toList();
+    }
+
+    @Transactional(readOnly = true)
+    List<ApiDtos.ProgressView> studentProgress(Long studentId) {
+        students.authorize(studentId);
+        return progress.findByStudentIdOrderByDateDescIdDesc(studentId).stream()
+                .map(LearningService::progressView).toList();
+    }
+
+    @Transactional
+    ApiDtos.ProgressView createProgress(Long studentId, ApiDtos.ProgressInput input) {
+        User actor = auth.current();
+        requireActiveStudent(studentId);
+        validateProgress(input);
+        QuranProgress entry = new QuranProgress();
+        entry.studentId = studentId;
+        copyProgress(input, entry);
+        entry.recordedBy = actor.id;
+        progress.save(entry);
+        audit.record(actor.id, "QURAN_PROGRESS_CREATED", "QURAN_PROGRESS", entry.id);
+        return progressView(entry);
+    }
+
+    @Transactional
+    ApiDtos.ProgressView updateProgress(Long studentId, Long progressId, ApiDtos.ProgressInput input) {
+        User actor = auth.current();
+        requireActiveStudent(studentId);
+        validateProgress(input);
+        QuranProgress entry = progress.findById(progressId).orElseThrow(ApiFailure::missing);
+        if (!entry.studentId.equals(studentId)) throw ApiFailure.missing();
+        copyProgress(input, entry);
+        entry.recordedBy = actor.id;
+        progress.save(entry);
+        audit.record(actor.id, "QURAN_PROGRESS_UPDATED", "QURAN_PROGRESS", entry.id);
+        return progressView(entry);
+    }
+
+    @Transactional(readOnly = true)
+    List<ApiDtos.NoteView> studentNotes(Long studentId) {
+        students.authorize(studentId);
+        return notes.findByStudentIdOrderByCreatedAtDesc(studentId).stream()
+                .map(LearningService::noteView).toList();
+    }
+
+    @Transactional
+    ApiDtos.NoteView createNote(Long studentId, ApiDtos.NoteInput input) {
+        User actor = auth.current();
+        students.authorize(studentId);
+        TeacherNote note = new TeacherNote();
+        note.studentId = studentId;
+        note.authorId = actor.id;
+        note.text = input.text().trim();
+        notes.save(note);
+        return noteView(note);
+    }
+
+    private User ownStudent() {
+        User user = auth.current();
+        if (user.role != Role.STUDENT || user.status != AccountStatus.ACTIVE) throw ApiFailure.forbidden();
+        return user;
+    }
+
+    private void requireActiveStudent(Long studentId) {
+        students.authorize(studentId);
+        User student = users.findById(studentId).orElseThrow(ApiFailure::missing);
+        if (student.status != AccountStatus.ACTIVE) throw ApiFailure.conflict("Student is not active");
+    }
+
+    private static void validateDate(LocalDate date) {
+        if (date == null || date.isAfter(LocalDate.now(SCHOOL_ZONE))) {
+            throw ApiFailure.invalid("Date must not be in the future");
+        }
+    }
+
+    private static void validateProgress(ApiDtos.ProgressInput input) {
+        validateDate(input.date());
+        if (input.ayahFrom() > input.ayahTo() || input.ayahTo() > 286) {
+            throw ApiFailure.invalid("Invalid ayah range");
+        }
+    }
+
+    private static void copyProgress(ApiDtos.ProgressInput input, QuranProgress entry) {
+        entry.date = input.date();
+        entry.surah = input.surah();
+        entry.ayahFrom = input.ayahFrom();
+        entry.ayahTo = input.ayahTo();
+        entry.juz = input.juz();
+        entry.type = input.type();
+        entry.quality = input.quality();
+        entry.note = input.note();
+    }
+
+    private static ApiDtos.LessonView lessonView(DailyLesson lesson) {
+        return new ApiDtos.LessonView(lesson.id, lesson.studentId, lesson.date, lesson.status,
+                lesson.teacherNote, lesson.recordedBy, lesson.createdAt, lesson.updatedAt);
+    }
+
+    private static ApiDtos.ProgressView progressView(QuranProgress entry) {
+        return new ApiDtos.ProgressView(entry.id, entry.studentId, entry.date, entry.surah,
+                entry.ayahFrom, entry.ayahTo, entry.juz, entry.type, entry.quality, entry.note,
+                entry.recordedBy, entry.createdAt, entry.updatedAt);
+    }
+
+    private static ApiDtos.NoteView noteView(TeacherNote note) {
+        return new ApiDtos.NoteView(note.id, note.studentId, note.authorId, note.text, note.createdAt);
+    }
+}

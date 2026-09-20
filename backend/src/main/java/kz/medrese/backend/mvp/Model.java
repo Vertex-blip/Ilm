@@ -1,0 +1,97 @@
+package kz.medrese.backend.mvp;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+import java.time.LocalDate;
+
+enum Role { ADMIN, TEACHER, STUDENT }
+enum AccountStatus { PENDING, ACTIVE, BLOCKED }
+enum LessonStatus { COMPLETED, PARTIAL, NOT_COMPLETED, ABSENT }
+enum ProgressType { NEW_MEMORIZATION, REVISION }
+enum ProgressQuality { EXCELLENT, GOOD, NEEDS_WORK }
+
+@MappedSuperclass
+abstract class TimedEntity {
+    @Column(name = "created_at", nullable = false, updatable = false)
+    Instant createdAt;
+    @Column(name = "updated_at", nullable = false)
+    Instant updatedAt;
+    @PrePersist void createTimestamp() { createdAt = updatedAt = Instant.now(); }
+    @PreUpdate void updateTimestamp() { updatedAt = Instant.now(); }
+}
+
+@Entity @Table(name = "users", schema = "medrese")
+class User extends TimedEntity {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
+    @Column(nullable = false, unique = true) String email;
+    @Column(name = "password_hash", nullable = false) String passwordHash;
+    @Column(name = "full_name", nullable = false) String fullName;
+    @Enumerated(EnumType.STRING) @Column(nullable = false) Role role;
+    @Enumerated(EnumType.STRING) @Column(nullable = false) AccountStatus status;
+}
+
+@Entity @Table(name = "student_groups", schema = "medrese")
+class StudentGroup {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
+    @Column(nullable = false, unique = true) String code;
+}
+
+@Entity @Table(name = "student_profiles", schema = "medrese")
+class StudentProfile extends TimedEntity {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
+    @Column(name = "user_id", nullable = false, unique = true) Long userId;
+    @Column(name = "group_id") Long groupId;
+}
+
+@Entity @Table(name = "teacher_groups", schema = "medrese")
+class TeacherGroup {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
+    @Column(name = "teacher_id", nullable = false) Long teacherId;
+    @Column(name = "group_id", nullable = false) Long groupId;
+}
+
+@Entity @Table(name = "daily_lessons", schema = "medrese")
+class DailyLesson extends TimedEntity {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
+    @Column(name = "student_id", nullable = false) Long studentId;
+    @Column(name = "lesson_date", nullable = false) LocalDate date;
+    @Enumerated(EnumType.STRING) @Column(nullable = false) LessonStatus status;
+    @Column(name = "teacher_note") String teacherNote;
+    @Column(name = "recorded_by", nullable = false) Long recordedBy;
+}
+
+@Entity @Table(name = "quran_progress", schema = "medrese")
+class QuranProgress extends TimedEntity {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
+    @Column(name = "student_id", nullable = false) Long studentId;
+    @Column(name = "progress_date", nullable = false) LocalDate date;
+    @Column(nullable = false) int surah;
+    @Column(name = "ayah_from", nullable = false) int ayahFrom;
+    @Column(name = "ayah_to", nullable = false) int ayahTo;
+    Integer juz;
+    @Enumerated(EnumType.STRING) @Column(name = "progress_type", nullable = false) ProgressType type;
+    @Enumerated(EnumType.STRING) @Column(nullable = false) ProgressQuality quality;
+    String note;
+    @Column(name = "recorded_by", nullable = false) Long recordedBy;
+}
+
+@Entity @Table(name = "teacher_notes", schema = "medrese")
+class TeacherNote {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
+    @Column(name = "student_id", nullable = false) Long studentId;
+    @Column(name = "author_id", nullable = false) Long authorId;
+    @Column(name = "note_text", nullable = false) String text;
+    @Column(name = "created_at", nullable = false) Instant createdAt;
+    @PrePersist void created() { createdAt = Instant.now(); }
+}
+
+@Entity @Table(name = "audit_logs", schema = "medrese")
+class AuditLog {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
+    @Column(name = "actor_id") Long actorId;
+    @Column(nullable = false) String action;
+    @Column(name = "target_type") String targetType;
+    @Column(name = "target_id") Long targetId;
+    @Column(name = "occurred_at", nullable = false) Instant occurredAt;
+    @PrePersist void occurred() { occurredAt = Instant.now(); }
+}

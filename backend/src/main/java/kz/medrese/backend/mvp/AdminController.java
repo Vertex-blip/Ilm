@@ -1,0 +1,42 @@
+package kz.medrese.backend.mvp;
+
+import jakarta.validation.Valid;
+import java.util.Map;
+import java.util.List;
+import java.util.Set;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/admin")
+class AdminController {
+    private final AdminService admin;
+    AdminController(AdminService admin) { this.admin = admin; }
+
+    @GetMapping("/users") List<ApiDtos.UserView> users() { return admin.listUsers(); }
+    @GetMapping("/users/{id}") ApiDtos.UserView user(@PathVariable Long id) { return admin.oneUser(id); }
+    @GetMapping("/teachers/{id}/groups") Map<String, Set<String>> teacherGroups(@PathVariable Long id) {
+        return Map.of("groupCodes", admin.teacherGroups(id));
+    }
+
+    @PostMapping("/teachers")
+    ResponseEntity<ApiDtos.UserView> createTeacher(@Valid @RequestBody ApiDtos.Register input) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(admin.createTeacher(input));
+    }
+
+    @PutMapping("/teachers/{id}/groups")
+    Map<String, Set<String>> groups(@PathVariable Long id, @Valid @RequestBody ApiDtos.TeacherGroups input) {
+        return Map.of("groupCodes", admin.assignTeacherGroups(id, input));
+    }
+
+    @PatchMapping("/users/{id}/status")
+    ApiDtos.UserView status(@PathVariable Long id, @Valid @RequestBody ApiDtos.StatusChange input) {
+        return admin.setStatus(id, input);
+    }
+
+    @PatchMapping("/users/{id}/role")
+    ApiDtos.UserView role(@PathVariable Long id, @Valid @RequestBody ApiDtos.RoleChange input) {
+        return admin.setRole(id, input);
+    }
+}

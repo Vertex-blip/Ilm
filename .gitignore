@@ -1,0 +1,48 @@
+# Build output — never commit compiled artifacts
+target/
+backend/target/
+
+# Ignore compiled archives, but preserve the Maven Wrapper JAR required on a fresh clone
+*.jar
+!**/.mvn/wrapper/maven-wrapper.jar
+*.war
+*.ear
+
+# IDE — IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# IDE — VS Code
+.vscode/
+
+# IDE — Eclipse
+.classpath
+.project
+.settings/
+
+# Secrets and environment configuration
+.env
+.env.*
+*.env
+*.secret
+*.secrets
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+credentials.json
+secrets.json
+backend/src/main/resources/application-*.yml
+backend/src/main/resources/application-*.properties
+
+# Logs
+logs/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
