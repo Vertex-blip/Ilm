@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
-import { IconArrowLeft, IconGlobe, IconLogout } from './Icons';
+import { IconArrowLeft, IconLogout } from './Icons';
 
 interface HeaderProps {
   title?: string;
@@ -18,9 +18,8 @@ export const Header: React.FC<HeaderProps> = ({
   rightAction,
   showGreeting = false,
 }) => {
-  const { language, setLanguage, t } = useLanguage();
+  const { t } = useLanguage();
   const { user, logout } = useAuth();
-  const [langMenuOpen, setLangMenuOpen] = useState(false);
 
   // Extract first letters for avatar circle
   const initials = user?.fullName
@@ -157,111 +156,26 @@ export const Header: React.FC<HeaderProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {rightAction ? (
             rightAction
-          ) : (
-            <>
-              {/* Language Selector */}
-              <div style={{ position: 'relative' }}>
-                <button
-                  onClick={() => setLangMenuOpen(!langMenuOpen)}
-                  style={{
-                    background: 'transparent',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 'var(--radius-sm)',
-                    padding: '4px 8px',
-                    fontSize: '13px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    color: 'var(--color-text-secondary)',
-                    cursor: 'pointer',
-                  }}
-                  aria-label="Language selection"
-                >
-                  <IconGlobe size={14} />
-                  <span>{language === 'kk' ? 'Қазақша' : 'Русский'}</span>
-                </button>
-
-                {langMenuOpen && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      right: 0,
-                      top: '100%',
-                      marginTop: '4px',
-                      backgroundColor: 'var(--color-surface)',
-                      border: '1px solid var(--color-border)',
-                      borderRadius: 'var(--radius-sm)',
-                      boxShadow: 'var(--shadow-md)',
-                      overflow: 'hidden',
-                      zIndex: 50,
-                      minWidth: '110px',
-                    }}
-                  >
-                    <button
-                      onClick={() => {
-                        setLanguage('kk');
-                        setLangMenuOpen(false);
-                      }}
-                      style={{
-                        width: '100%',
-                        padding: '8px 12px',
-                        border: 'none',
-                        background: language === 'kk' ? 'var(--color-primary-light)' : 'transparent',
-                        color: language === 'kk' ? 'var(--color-primary)' : 'var(--color-text-primary)',
-                        fontWeight: language === 'kk' ? 600 : 400,
-                        fontSize: '13px',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Қазақша
-                    </button>
-                    <button
-                      onClick={() => {
-                        setLanguage('ru');
-                        setLangMenuOpen(false);
-                      }}
-                      style={{
-                        width: '100%',
-                        padding: '8px 12px',
-                        border: 'none',
-                        background: language === 'ru' ? 'var(--color-primary-light)' : 'transparent',
-                        color: language === 'ru' ? 'var(--color-primary)' : 'var(--color-text-primary)',
-                        fontWeight: language === 'ru' ? 600 : 400,
-                        fontSize: '13px',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Русский
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Logout button */}
-              {user && (
-                <button
-                  onClick={logout}
-                  title={t.logoutButton}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'var(--color-text-muted)',
-                    cursor: 'pointer',
-                    padding: '6px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: 'var(--radius-sm)',
-                  }}
-                  aria-label={t.logoutButton}
-                >
-                  <IconLogout size={18} />
-                </button>
-              )}
-            </>
-          )}
+          ) : user ? (
+            <button
+              onClick={logout}
+              title={t.logoutButton}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: 'var(--color-text-muted)',
+                cursor: 'pointer',
+                padding: '6px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 'var(--radius-sm)',
+              }}
+              aria-label={t.logoutButton}
+            >
+              <IconLogout size={18} />
+            </button>
+          ) : null}
         </div>
       </div>
     </header>
