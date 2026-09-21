@@ -146,6 +146,15 @@ class MvpIntegrationTests {
         mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isForbidden());
     }
 
+    @Test void httpsSessionCookieIsSecure() throws Exception {
+        mvc.perform(post("/api/auth/login").secure(true)
+                .with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"student@example.com\",\"password\":\"ValidPassword123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(cookie().secure("SESSION", true))
+                .andExpect(cookie().httpOnly("SESSION", true));
+    }
+
     @Test void pendingCanSeeProfileButCannotUseLearningApi() throws Exception {
         mvc.perform(get("/api/students/me").with(user(pending.email).roles("STUDENT")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"));

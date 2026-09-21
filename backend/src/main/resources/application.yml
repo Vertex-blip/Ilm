@@ -7,7 +7,6 @@ server:
       cookie:
         http-only: true
         same-site: lax
-        secure: ${SESSION_COOKIE_SECURE:false}
       timeout: 30m
   error:
     # Never expose stack traces or exception class names to clients
