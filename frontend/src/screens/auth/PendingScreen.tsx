@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Logo } from '../../components/common/Logo';
-import { IconRefresh, IconLogout } from '../../components/common/Icons';
+import { IconRefresh, IconLogout, IconClock } from '../../components/common/Icons';
 
 export const PendingScreen: React.FC = () => {
   const { user, refreshUser, logout } = useAuth();
@@ -56,10 +56,9 @@ export const PendingScreen: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'center',
             margin: '0 auto 16px',
-            fontSize: '24px',
           }}
         >
-          ⏳
+          <IconClock size={28} color="var(--color-gold-dark)" />
         </div>
 
         <h3

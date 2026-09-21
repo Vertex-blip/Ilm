@@ -88,7 +88,7 @@ const translations: Record<Language, Translations> = {
   kk: {
     appName: 'ILM',
     appNameKz: 'Ілім',
-    appSubtitle: 'Медресеге арналған Telegram Mini App',
+    appSubtitle: 'Медресе білім басқару жүйесі',
     systemName: 'Медресе білім басқару жүйесі',
     motto: '«Білімді ұрпақ — жақсы қоғамның негізі»',
     hadithText: '«Ең жақсыңыз — Құран үйренген және үйреткендеріңіз.»',
@@ -168,9 +168,9 @@ const translations: Record<Language, Translations> = {
   },
   ru: {
     appName: 'ILM',
-    appNameKz: 'Илим',
-    appSubtitle: 'Telegram Mini App для медресе',
-    systemName: 'Система управления обучением медресе',
+    appNameKz: 'Ілім',
+    appSubtitle: 'Медресе білім басқару жүйесі',
+    systemName: 'Медресе білім басқару жүйесі',
     motto: '«Образованное поколение — основа благополучного общества»',
     hadithText: '«Лучший из вас тот, кто изучает Коран и обучает ему других.»',
     hadithSource: '— Бухари',

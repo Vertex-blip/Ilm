@@ -164,12 +164,45 @@ export const ProfileScreen: React.FC = () => {
           <span>{t.logoutButton}</span>
         </button>
 
-        {/* Footer info */}
-        <div style={{ textAlign: 'center', marginTop: '24px' }}>
-          <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', margin: 0 }}>
-            {t.appSubtitle}
+        {/* Official Brand Footer */}
+        <div
+          style={{
+            textAlign: 'center',
+            marginTop: '32px',
+            marginBottom: '12px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+          }}
+        >
+          <img
+            src="/ilm-emblem.png"
+            alt="ILM"
+            width={38}
+            height={38}
+            style={{
+              width: '38px',
+              height: '38px',
+              objectFit: 'contain',
+              opacity: 0.85,
+              marginBottom: '6px',
+            }}
+          />
+          <div
+            className="brand-title"
+            style={{
+              fontSize: '15px',
+              color: 'var(--color-primary)',
+              letterSpacing: '0.1em',
+              fontWeight: 700,
+            }}
+          >
+            ILM • Ілім
+          </div>
+          <p style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '3px', marginBottom: 0 }}>
+            {t.systemName}
           </p>
-          <p style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '4px', fontStyle: 'italic' }}>
+          <p style={{ fontSize: '11.5px', color: 'var(--color-text-muted)', marginTop: '6px', fontStyle: 'italic' }}>
             {t.motto}
           </p>
         </div>

@@ -153,7 +153,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onSwitchToRegister }) 
             <input
               type="text"
               className="form-input"
-              placeholder="user@medrese.kz"
+              placeholder="user@ilm.kz"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required

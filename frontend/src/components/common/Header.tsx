@@ -38,7 +38,10 @@ export const Header: React.FC<HeaderProps> = ({
       style={{
         backgroundColor: 'var(--color-surface)',
         borderBottom: '1px solid var(--color-border)',
-        padding: '12px 16px',
+        paddingTop: 'max(12px, var(--tg-safe-top))',
+        paddingBottom: '12px',
+        paddingLeft: 'max(16px, var(--tg-safe-left))',
+        paddingRight: 'max(16px, var(--tg-safe-right))',
         position: 'sticky',
         top: 0,
         zIndex: 40,
@@ -106,9 +109,21 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         ) : (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <img
+              src="/ilm-emblem.png"
+              alt="ILM"
+              width={26}
+              height={26}
+              style={{
+                width: '26px',
+                height: '26px',
+                objectFit: 'contain',
+                display: 'block',
+              }}
+            />
             <span
               className="brand-title"
-              style={{ fontSize: '20px', color: 'var(--color-primary)' }}
+              style={{ fontSize: '19px', color: 'var(--color-primary)', fontWeight: 700 }}
             >
               {title || 'ILM'}
             </span>

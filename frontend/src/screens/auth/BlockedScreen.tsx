@@ -2,7 +2,7 @@ import React from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Logo } from '../../components/common/Logo';
-import { IconLogout } from '../../components/common/Icons';
+import { IconLogout, IconLock } from '../../components/common/Icons';
 
 export const BlockedScreen: React.FC = () => {
   const { user, logout } = useAuth();
@@ -46,10 +46,9 @@ export const BlockedScreen: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'center',
             margin: '0 auto 16px',
-            fontSize: '24px',
           }}
         >
-          ⛔
+          <IconLock size={28} color="var(--color-status-absent)" />
         </div>
 
         <h3

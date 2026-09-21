@@ -30,7 +30,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onSwitchToLogin 
     }
 
     if (!email.includes('@') || !email.includes('.')) {
-      setValidationError('Жарамды электронды пошта енгізіңіз (мысалы: student@medrese.kz)');
+      setValidationError('Жарамды электронды пошта енгізіңіз (мысалы: student@ilm.kz)');
       return;
     }
 
@@ -96,7 +96,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onSwitchToLogin 
             Студентті тіркеу
           </h2>
           <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginTop: '4px' }}>
-            Медресе оқу процесіне қосылу
+            ILM білім беру жүйесіне қосылу
           </p>
         </div>
 
@@ -128,7 +128,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onSwitchToLogin 
             <input
               type="email"
               className="form-input"
-              placeholder="student@medrese.kz"
+              placeholder="student@ilm.kz"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required

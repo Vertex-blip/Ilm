@@ -43,7 +43,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
         display: 'flex',
         justifyContent: 'space-around',
         alignItems: 'center',
-        padding: '8px 0',
+        paddingTop: '8px',
+        paddingBottom: 'max(10px, var(--tg-safe-bottom))',
+        paddingLeft: 'var(--tg-safe-left)',
+        paddingRight: 'var(--tg-safe-right)',
         zIndex: 40,
         boxShadow: '0 -2px 8px rgba(0, 0, 0, 0.03)',
       }}
