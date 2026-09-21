@@ -30,6 +30,11 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    hikari:
+      # Vercel starts independent containers; Supabase's session pool is small.
+      maximum-pool-size: 2
+      minimum-idle: 0
+      idle-timeout: 30000
   jpa:
     hibernate:
       ddl-auto: validate
