@@ -1,0 +1,797 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { Header } from '../../components/common/Header';
+import { LoadingSpinner } from '../../components/common/LoadingSpinner';
+import { ErrorBanner } from '../../components/common/ErrorBanner';
+import { StatusBadge } from '../../components/common/StatusBadge';
+import { AddProgressModal } from '../../components/forms/AddProgressModal';
+import { AddNoteModal } from '../../components/forms/AddNoteModal';
+import { ChangeGroupModal } from '../../components/forms/ChangeGroupModal';
+import { studentApi } from '../../api/students';
+import { learningApi } from '../../api/learning';
+import { formatSurahName } from '../../data/surahs';
+import type {
+  StudentView,
+  LessonView,
+  ProgressView,
+  NoteView,
+} from '../../types/api';
+import {
+  IconEdit,
+  IconPlus,
+  IconNote,
+  IconCalendar,
+} from '../../components/common/Icons';
+
+interface StudentProfileScreenProps {
+  studentId: number;
+  onBack: () => void;
+}
+
+export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
+  studentId,
+  onBack,
+}) => {
+  const { user } = useAuth();
+  const { t, language } = useLanguage();
+
+  const isStaff = user?.role === 'TEACHER' || user?.role === 'ADMIN';
+
+  const [student, setStudent] = useState<StudentView | null>(null);
+  const [lessons, setLessons] = useState<LessonView[]>([]);
+  const [quranProgress, setQuranProgress] = useState<ProgressView[]>([]);
+  const [notes, setNotes] = useState<NoteView[]>([]);
+  const [activeTab, setActiveTab] = useState<'general' | 'quran' | 'notes'>('general');
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Modals
+  const [isAddProgressOpen, setIsAddProgressOpen] = useState(false);
+  const [isAddNoteOpen, setIsAddNoteOpen] = useState(false);
+  const [isChangeGroupOpen, setIsChangeGroupOpen] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      // Fetch student view
+      const studentData = await studentApi.getStudent(studentId);
+      setStudent(studentData);
+
+      // Fetch lessons and quran progress concurrently
+      const [lessonsData, progressData] = await Promise.all([
+        learningApi.getStudentLessons(studentId),
+        learningApi.getStudentQuranProgress(studentId),
+      ]);
+      setLessons(lessonsData);
+      setQuranProgress(progressData);
+
+      // Only staff can fetch private teacher notes
+      if (isStaff) {
+        try {
+          const notesData = await learningApi.getStudentNotes(studentId);
+          setNotes(notesData);
+        } catch {
+          // Ignore notes fetch error if unauthorized
+        }
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Студент деректері жүктелмеді';
+      setError(msg);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [studentId, isStaff]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  if (isLoading) {
+    return (
+      <div>
+        <Header onBack={onBack} title="Студент профилі" />
+        <LoadingSpinner message="Студент профилі жүктелуде..." fullScreen={true} />
+      </div>
+    );
+  }
+
+  if (!student) {
+    return (
+      <div>
+        <Header onBack={onBack} title="Студент профилі" />
+        <div style={{ padding: '24px', textAlign: 'center' }}>
+          <p style={{ color: 'var(--color-text-muted)' }}>Студент табылмады</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Calculate statistics
+  const totalLessons = lessons.length;
+  const completedLessons = lessons.filter((l) => l.status === 'COMPLETED').length;
+  const partialLessons = lessons.filter((l) => l.status === 'PARTIAL').length;
+  const attendanceRate =
+    totalLessons > 0
+      ? Math.round(((completedLessons + partialLessons * 0.5) / totalLessons) * 100)
+      : 0;
+
+  const initials = student.fullName
+    .split(' ')
+    .map((n) => n[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
+  const formatDate = (dateStr: string) => {
+    try {
+      const d = new Date(dateStr);
+      return new Intl.DateTimeFormat(language === 'kk' ? 'kk-KZ' : 'ru-RU', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }).format(d);
+    } catch {
+      return dateStr;
+    }
+  };
+
+  return (
+    <div style={{ paddingBottom: '40px' }}>
+      <Header
+        onBack={onBack}
+        title="Студент профилі"
+        rightAction={
+          isStaff ? (
+            <button
+              onClick={() => setIsChangeGroupOpen(true)}
+              className="btn btn-secondary"
+              style={{
+                minHeight: '34px',
+                padding: '4px 10px',
+                fontSize: '13px',
+                borderRadius: 'var(--radius-sm)',
+                gap: '4px',
+              }}
+            >
+              <IconEdit size={14} />
+              <span>{t.edit}</span>
+            </button>
+          ) : undefined
+        }
+      />
+
+      <div style={{ padding: '16px' }}>
+        {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+
+        {/* Student Profile Card */}
+        <div
+          className="card"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '16px',
+            marginBottom: '16px',
+            padding: '18px',
+          }}
+        >
+          <div
+            style={{
+              width: '56px',
+              height: '56px',
+              borderRadius: '50%',
+              backgroundColor: 'var(--color-primary-light)',
+              color: 'var(--color-primary)',
+              fontSize: '20px',
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              border: '2px solid rgba(19, 78, 63, 0.2)',
+              flexShrink: 0,
+            }}
+          >
+            {initials}
+          </div>
+
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h2
+              style={{
+                fontSize: '17px',
+                fontWeight: 700,
+                color: 'var(--color-text-primary)',
+                marginBottom: '4px',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {student.fullName}
+            </h2>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+              <span
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  padding: '2px 8px',
+                  backgroundColor: 'var(--color-surface-subtle)',
+                  borderRadius: 'var(--radius-sm)',
+                  color: 'var(--color-text-secondary)',
+                  border: '1px solid var(--color-border)',
+                }}
+              >
+                {student.groupCode || 'Топ тағайындалмаған'}
+              </span>
+
+              <span
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  padding: '2px 8px',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor:
+                    student.status === 'ACTIVE'
+                      ? 'var(--color-status-completed-bg)'
+                      : 'var(--color-gold-light)',
+                  color:
+                    student.status === 'ACTIVE'
+                      ? 'var(--color-status-completed)'
+                      : 'var(--color-gold-dark)',
+                  border: `1px solid ${
+                    student.status === 'ACTIVE'
+                      ? 'var(--color-status-completed-border)'
+                      : 'var(--color-gold-border)'
+                  }`,
+                }}
+              >
+                {student.status === 'ACTIVE' ? '● Белсенді студент' : '⏳ Күтуде'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Tab Navigation */}
+        <div
+          style={{
+            display: 'flex',
+            borderBottom: '1px solid var(--color-border)',
+            marginBottom: '16px',
+          }}
+        >
+          <button
+            onClick={() => setActiveTab('general')}
+            style={{
+              flex: 1,
+              padding: '10px 8px',
+              background: 'transparent',
+              border: 'none',
+              borderBottom: `2.5px solid ${
+                activeTab === 'general' ? 'var(--color-primary)' : 'transparent'
+              }`,
+              color: activeTab === 'general' ? 'var(--color-primary)' : 'var(--color-text-muted)',
+              fontWeight: activeTab === 'general' ? 600 : 500,
+              fontSize: '14px',
+              cursor: 'pointer',
+            }}
+          >
+            {t.generalTab}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('quran')}
+            style={{
+              flex: 1,
+              padding: '10px 8px',
+              background: 'transparent',
+              border: 'none',
+              borderBottom: `2.5px solid ${
+                activeTab === 'quran' ? 'var(--color-primary)' : 'transparent'
+              }`,
+              color: activeTab === 'quran' ? 'var(--color-primary)' : 'var(--color-text-muted)',
+              fontWeight: activeTab === 'quran' ? 600 : 500,
+              fontSize: '14px',
+              cursor: 'pointer',
+            }}
+          >
+            {t.quranTab}
+          </button>
+
+          {isStaff && (
+            <button
+              onClick={() => setActiveTab('notes')}
+              style={{
+                flex: 1,
+                padding: '10px 8px',
+                background: 'transparent',
+                border: 'none',
+                borderBottom: `2.5px solid ${
+                  activeTab === 'notes' ? 'var(--color-primary)' : 'transparent'
+                }`,
+                color: activeTab === 'notes' ? 'var(--color-primary)' : 'var(--color-text-muted)',
+                fontWeight: activeTab === 'notes' ? 600 : 500,
+                fontSize: '14px',
+                cursor: 'pointer',
+              }}
+            >
+              {t.notesTab} ({notes.length})
+            </button>
+          )}
+        </div>
+
+        {/* TAB 1: General (Жалпы) */}
+        {activeTab === 'general' && (
+          <div>
+            {/* 3 Metric Cards */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, 1fr)',
+                gap: '8px',
+                marginBottom: '20px',
+              }}
+            >
+              <div
+                className="card"
+                style={{ textAlign: 'center', padding: '12px 6px' }}
+              >
+                <div
+                  style={{
+                    fontSize: '20px',
+                    fontWeight: 700,
+                    color: 'var(--color-primary)',
+                  }}
+                >
+                  {attendanceRate}%
+                </div>
+                <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
+                  Қатысуы
+                </div>
+              </div>
+
+              <div
+                className="card"
+                style={{ textAlign: 'center', padding: '12px 6px' }}
+              >
+                <div
+                  style={{
+                    fontSize: '20px',
+                    fontWeight: 700,
+                    color: 'var(--color-text-primary)',
+                  }}
+                >
+                  {totalLessons}
+                </div>
+                <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
+                  Жалпы сабақ
+                </div>
+              </div>
+
+              <div
+                className="card"
+                style={{ textAlign: 'center', padding: '12px 6px' }}
+              >
+                <div
+                  style={{
+                    fontSize: '20px',
+                    fontWeight: 700,
+                    color: 'var(--color-status-completed)',
+                  }}
+                >
+                  {completedLessons}
+                </div>
+                <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
+                  Толық оқылған
+                </div>
+              </div>
+            </div>
+
+            {/* Teacher Note preview box (Teacher/Admin only) */}
+            {isStaff && (
+              <div
+                style={{
+                  backgroundColor: 'var(--color-gold-light)',
+                  border: '1px solid var(--color-gold-border)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '14px 16px',
+                  marginBottom: '20px',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginBottom: '6px',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontSize: '13.5px',
+                      fontWeight: 600,
+                      color: 'var(--color-gold-dark)',
+                    }}
+                  >
+                    <IconNote size={15} />
+                    <span>{t.teacherNote}</span>
+                  </div>
+                  <button
+                    onClick={() => setIsAddNoteOpen(true)}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'var(--color-primary)',
+                      cursor: 'pointer',
+                      padding: '2px',
+                    }}
+                    title="Ескертпе қосу"
+                  >
+                    <IconEdit size={16} />
+                  </button>
+                </div>
+
+                {notes.length > 0 ? (
+                  <p
+                    style={{
+                      fontSize: '13px',
+                      color: '#4A3E1E',
+                      lineHeight: 1.45,
+                      margin: 0,
+                    }}
+                  >
+                    {notes[0].text}
+                  </p>
+                ) : (
+                  <p
+                    style={{
+                      fontSize: '12.5px',
+                      color: 'var(--color-text-muted)',
+                      fontStyle: 'italic',
+                      margin: 0,
+                    }}
+                  >
+                    Әзірге ескертпе жазылмаған. Жоғарыдағы батырма арқылы ескертпе қалдыра аласыз.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Recent Lessons List */}
+            <div>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: '12px',
+                }}
+              >
+                <h3 style={{ fontSize: '16px', fontWeight: 600, margin: 0 }}>
+                  {t.recentLessons}
+                </h3>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+                  {lessons.length} сабақ
+                </span>
+              </div>
+
+              {lessons.length === 0 ? (
+                <div
+                  style={{
+                    padding: '24px',
+                    textAlign: 'center',
+                    color: 'var(--color-text-muted)',
+                    backgroundColor: 'var(--color-surface)',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--color-border)',
+                  }}
+                >
+                  Сабақ жазбалары әзірге жоқ
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {lessons.slice(0, 10).map((lesson) => (
+                    <div
+                      key={lesson.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '12px 14px',
+                        backgroundColor: 'var(--color-surface)',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid var(--color-border)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <IconCalendar size={16} color="var(--color-text-muted)" />
+                        <span style={{ fontSize: '13.5px', fontWeight: 500 }}>
+                          {formatDate(lesson.date)}
+                        </span>
+                      </div>
+                      <StatusBadge status={lesson.status} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: Quran Progress (Құран прогресі) */}
+        {activeTab === 'quran' && (
+          <div>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: '16px',
+              }}
+            >
+              <h3 style={{ fontSize: '16px', fontWeight: 600, margin: 0 }}>
+                {t.progressTitle}
+              </h3>
+
+              {isStaff && (
+                <button
+                  onClick={() => setIsAddProgressOpen(true)}
+                  className="btn btn-primary"
+                  style={{
+                    minHeight: '36px',
+                    padding: '6px 12px',
+                    fontSize: '13px',
+                    borderRadius: 'var(--radius-sm)',
+                    gap: '4px',
+                  }}
+                >
+                  <IconPlus size={14} />
+                  <span>{t.addProgress}</span>
+                </button>
+              )}
+            </div>
+
+            {quranProgress.length === 0 ? (
+              <div
+                style={{
+                  padding: '36px 16px',
+                  textAlign: 'center',
+                  color: 'var(--color-text-muted)',
+                  backgroundColor: 'var(--color-surface)',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid var(--color-border)',
+                }}
+              >
+                Құран бойынша прогресс жазбалары әзірге енгізілмеген
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {quranProgress.map((entry) => {
+                  const qualityMap: Record<string, { label: string; bg: string; color: string }> = {
+                    EXCELLENT: {
+                      label: 'Өте жақсы',
+                      bg: 'var(--color-status-completed-bg)',
+                      color: 'var(--color-status-completed)',
+                    },
+                    GOOD: {
+                      label: 'Жақсы',
+                      bg: 'var(--color-primary-light)',
+                      color: 'var(--color-primary)',
+                    },
+                    NEEDS_WORK: {
+                      label: 'Қайталау қажет',
+                      bg: 'var(--color-status-partial-bg)',
+                      color: 'var(--color-status-partial)',
+                    },
+                  };
+
+                  const q = qualityMap[entry.quality] || qualityMap.GOOD;
+
+                  return (
+                    <div
+                      key={entry.id}
+                      className="card"
+                      style={{ padding: '14px 16px' }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          marginBottom: '6px',
+                        }}
+                      >
+                        <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+                          {formatDate(entry.date)}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '11px',
+                            fontWeight: 600,
+                            padding: '2px 8px',
+                            borderRadius: 'var(--radius-sm)',
+                            backgroundColor: q.bg,
+                            color: q.color,
+                          }}
+                        >
+                          {q.label}
+                        </span>
+                      </div>
+
+                      <div
+                        style={{
+                          fontSize: '15px',
+                          fontWeight: 600,
+                          color: 'var(--color-text-primary)',
+                          marginBottom: '4px',
+                        }}
+                      >
+                        📖 {formatSurahName(entry.surah)} ({entry.ayahFrom}–{entry.ayahTo} аят)
+                      </div>
+
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          fontSize: '12px',
+                          color: 'var(--color-text-secondary)',
+                        }}
+                      >
+                        <span
+                          style={{
+                            padding: '1px 6px',
+                            borderRadius: 'var(--radius-sm)',
+                            backgroundColor: 'var(--color-surface-subtle)',
+                            border: '1px solid var(--color-border)',
+                          }}
+                        >
+                          {entry.type === 'NEW_MEMORIZATION' ? 'Жаңа жаттау' : 'Қайталау'}
+                        </span>
+                        {entry.juz && <span>{entry.juz}-пара</span>}
+                      </div>
+
+                      {entry.note && (
+                        <p
+                          style={{
+                            fontSize: '12.5px',
+                            color: 'var(--color-text-secondary)',
+                            marginTop: '6px',
+                            fontStyle: 'italic',
+                          }}
+                        >
+                          «{entry.note}»
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: Teacher Notes (Ұстаздың ескертпелері - Staff Only) */}
+        {isStaff && activeTab === 'notes' && (
+          <div>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: '16px',
+              }}
+            >
+              <h3 style={{ fontSize: '16px', fontWeight: 600, margin: 0 }}>
+                {t.notesTab}
+              </h3>
+              <button
+                onClick={() => setIsAddNoteOpen(true)}
+                className="btn btn-primary"
+                style={{
+                  minHeight: '36px',
+                  padding: '6px 12px',
+                  fontSize: '13px',
+                  borderRadius: 'var(--radius-sm)',
+                  gap: '4px',
+                }}
+              >
+                <IconPlus size={14} />
+                <span>{t.addNote}</span>
+              </button>
+            </div>
+
+            {notes.length === 0 ? (
+              <div
+                style={{
+                  padding: '36px 16px',
+                  textAlign: 'center',
+                  color: 'var(--color-text-muted)',
+                  backgroundColor: 'var(--color-surface)',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid var(--color-border)',
+                }}
+              >
+                Студент бойынша жеке ескертпелер жоқ
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {notes.map((note) => (
+                  <div key={note.id} className="card" style={{ padding: '14px 16px' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: '6px',
+                      }}
+                    >
+                      <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+                        {formatDate(note.createdAt)}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          color: 'var(--color-gold-dark)',
+                          fontWeight: 600,
+                        }}
+                      >
+                        🔒 Ұстаз ескертпесі
+                      </span>
+                    </div>
+                    <p
+                      style={{
+                        fontSize: '13.5px',
+                        color: 'var(--color-text-primary)',
+                        lineHeight: 1.5,
+                        margin: 0,
+                      }}
+                    >
+                      {note.text}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Modals */}
+      {isAddProgressOpen && (
+        <AddProgressModal
+          isOpen={isAddProgressOpen}
+          onClose={() => setIsAddProgressOpen(false)}
+          studentId={student.id}
+          onSuccess={loadData}
+        />
+      )}
+
+      {isAddNoteOpen && (
+        <AddNoteModal
+          isOpen={isAddNoteOpen}
+          onClose={() => setIsAddNoteOpen(false)}
+          studentId={student.id}
+          studentName={student.fullName}
+          onSuccess={loadData}
+        />
+      )}
+
+      {isChangeGroupOpen && (
+        <ChangeGroupModal
+          isOpen={isChangeGroupOpen}
+          onClose={() => setIsChangeGroupOpen(false)}
+          studentId={student.id}
+          studentName={student.fullName}
+          isPending={student.status === 'PENDING'}
+          currentGroup={student.groupCode}
+          onSuccess={loadData}
+        />
+      )}
+    </div>
+  );
+};

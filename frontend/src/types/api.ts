@@ -1,0 +1,119 @@
+export type Role = 'ADMIN' | 'TEACHER' | 'STUDENT';
+
+export type AccountStatus = 'PENDING' | 'ACTIVE' | 'BLOCKED';
+
+export type LessonStatus = 'COMPLETED' | 'PARTIAL' | 'NOT_COMPLETED' | 'ABSENT';
+
+export type ProgressType = 'NEW_MEMORIZATION' | 'REVISION';
+
+export type ProgressQuality = 'EXCELLENT' | 'GOOD' | 'NEEDS_WORK';
+
+export interface UserView {
+  id: number;
+  email: string;
+  fullName: string;
+  role: Role;
+  status: AccountStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudentView {
+  id: number;
+  email: string;
+  fullName: string;
+  status: AccountStatus;
+  groupCode: 'GROUP_1' | 'GROUP_2' | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LessonView {
+  id: number;
+  studentId: number;
+  date: string; // YYYY-MM-DD
+  status: LessonStatus;
+  teacherNote: string | null;
+  recordedBy: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProgressView {
+  id: number;
+  studentId: number;
+  date: string; // YYYY-MM-DD
+  surah: number;
+  ayahFrom: number;
+  ayahTo: number;
+  juz: number | null;
+  type: ProgressType;
+  quality: ProgressQuality;
+  note: string | null;
+  recordedBy: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NoteView {
+  id: number;
+  studentId: number;
+  authorId: number;
+  text: string;
+  createdAt: string;
+}
+
+export interface StaffSummary {
+  totalStudents: number;
+  studentsPerGroup: Record<string, number>;
+  today: Record<LessonStatus, number>;
+  week: Record<LessonStatus, number>;
+  month: Record<LessonStatus, number>;
+}
+
+export interface OwnSummary {
+  progressEntries: number;
+  week: Record<LessonStatus, number>;
+  month: Record<LessonStatus, number>;
+}
+
+export interface RegisterPayload {
+  email: string;
+  password: string;
+  fullName: string;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface GroupChangePayload {
+  groupCode: 'GROUP_1' | 'GROUP_2';
+}
+
+export interface LessonInputPayload {
+  status: LessonStatus;
+  teacherNote?: string | null;
+}
+
+export interface ProgressInputPayload {
+  date: string;
+  surah: number;
+  ayahFrom: number;
+  ayahTo: number;
+  juz?: number | null;
+  type: ProgressType;
+  quality: ProgressQuality;
+  note?: string | null;
+}
+
+export interface NoteInputPayload {
+  text: string;
+}
+
+export interface ApiErrorResponse {
+  status: number;
+  error: string;
+  message: string;
+}

@@ -1,0 +1,274 @@
+import React, { useState, useEffect } from 'react';
+import { useLanguage } from '../../context/LanguageContext';
+import { Header } from '../../components/common/Header';
+import { LoadingSpinner } from '../../components/common/LoadingSpinner';
+import { ErrorBanner } from '../../components/common/ErrorBanner';
+import { StatusBadge } from '../../components/common/StatusBadge';
+import { statsApi } from '../../api/stats';
+import { learningApi } from '../../api/learning';
+import { studentApi } from '../../api/students';
+import type { OwnSummary, LessonView, StudentView } from '../../types/api';
+import { IconBook, IconChart, IconArrowRight, IconCalendar } from '../../components/common/Icons';
+
+interface StudentHomeScreenProps {
+  onNavigateTab: (tab: 'lessons' | 'quran' | 'profile') => void;
+}
+
+export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigateTab }) => {
+  const { t, language } = useLanguage();
+
+  const [studentProfile, setStudentProfile] = useState<StudentView | null>(null);
+  const [stats, setStats] = useState<OwnSummary | null>(null);
+  const [recentLessons, setRecentLessons] = useState<LessonView[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    const loadStudentData = async () => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const [profile, ownStats, lessons] = await Promise.all([
+          studentApi.getOwnProfile(),
+          statsApi.getOwnSummary(),
+          learningApi.getOwnLessons(),
+        ]);
+        if (mounted) {
+          setStudentProfile(profile);
+          setStats(ownStats);
+          setRecentLessons(lessons);
+        }
+      } catch (err: unknown) {
+        if (mounted) {
+          const msg = err instanceof Error ? err.message : 'Деректер жүктелмеді';
+          setError(msg);
+        }
+      } finally {
+        if (mounted) setIsLoading(false);
+      }
+    };
+    loadStudentData();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const formatDate = (dateStr: string) => {
+    try {
+      const d = new Date(dateStr);
+      return new Intl.DateTimeFormat(language === 'kk' ? 'kk-KZ' : 'ru-RU', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }).format(d);
+    } catch {
+      return dateStr;
+    }
+  };
+
+  const weekCompleted = stats?.week?.COMPLETED || 0;
+  const monthCompleted = stats?.month?.COMPLETED || 0;
+  const progressCount = stats?.progressEntries || 0;
+
+  return (
+    <div style={{ paddingBottom: '32px' }}>
+      <Header showGreeting={true} />
+
+      <div style={{ padding: '16px' }}>
+        {/* Inset Hadith Quote Card */}
+        <div className="quote-card">
+          <div className="quote-text">{t.hadithText}</div>
+          <div className="quote-source">{t.hadithSource}</div>
+        </div>
+
+        {error && <ErrorBanner message={error} />}
+
+        {/* Group Badge */}
+        {studentProfile && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '10px 14px',
+              backgroundColor: 'var(--color-surface)',
+              border: '1px solid var(--color-border)',
+              borderRadius: 'var(--radius-md)',
+              marginBottom: '16px',
+            }}
+          >
+            <span style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+              Оқу тобыңыз:
+            </span>
+            <span
+              style={{
+                fontSize: '13px',
+                fontWeight: 700,
+                color: 'var(--color-primary)',
+                backgroundColor: 'var(--color-primary-light)',
+                padding: '3px 10px',
+                borderRadius: 'var(--radius-sm)',
+              }}
+            >
+              {studentProfile.groupCode || 'Топсыз'}
+            </span>
+          </div>
+        )}
+
+        {/* 3 Metric Cards for Student */}
+        {isLoading ? (
+          <LoadingSpinner message="Деректеріңіз жүктелуде..." />
+        ) : (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
+              gap: '8px',
+              marginBottom: '20px',
+            }}
+          >
+            <div className="card" style={{ textAlign: 'center', padding: '12px 6px' }}>
+              <div
+                style={{
+                  fontSize: '20px',
+                  fontWeight: 700,
+                  color: 'var(--color-status-completed)',
+                }}
+              >
+                {weekCompleted}
+              </div>
+              <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
+                Осы аптада
+              </div>
+            </div>
+
+            <div className="card" style={{ textAlign: 'center', padding: '12px 6px' }}>
+              <div
+                style={{
+                  fontSize: '20px',
+                  fontWeight: 700,
+                  color: 'var(--color-primary)',
+                }}
+              >
+                {monthCompleted}
+              </div>
+              <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
+                Осы айда
+              </div>
+            </div>
+
+            <div className="card" style={{ textAlign: 'center', padding: '12px 6px' }}>
+              <div
+                style={{
+                  fontSize: '20px',
+                  fontWeight: 700,
+                  color: 'var(--color-gold-dark)',
+                }}
+              >
+                {progressCount}
+              </div>
+              <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
+                Құран жазбасы
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Action Shortcuts */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '24px' }}>
+          <button
+            onClick={() => onNavigateTab('lessons')}
+            className="btn btn-primary"
+            style={{
+              width: '100%',
+              justifyContent: 'space-between',
+              padding: '14px 18px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <IconBook size={20} />
+              <span style={{ fontSize: '15px' }}>Менің сабақтарым</span>
+            </div>
+            <IconArrowRight size={18} />
+          </button>
+
+          <button
+            onClick={() => onNavigateTab('quran')}
+            className="btn btn-secondary"
+            style={{
+              width: '100%',
+              justifyContent: 'space-between',
+              padding: '14px 18px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <IconChart size={20} color="var(--color-primary)" />
+              <span style={{ fontSize: '15px' }}>Құран ілгерілеуім</span>
+            </div>
+            <IconArrowRight size={18} />
+          </button>
+        </div>
+
+        {/* Recent Lessons List */}
+        <div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: '12px',
+            }}
+          >
+            <h3 style={{ fontSize: '16px', fontWeight: 600, margin: 0 }}>
+              {t.recentLessons}
+            </h3>
+            <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+              {recentLessons.length} сабақ
+            </span>
+          </div>
+
+          {recentLessons.length === 0 ? (
+            <div
+              style={{
+                padding: '28px 16px',
+                textAlign: 'center',
+                color: 'var(--color-text-muted)',
+                backgroundColor: 'var(--color-surface)',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--color-border)',
+              }}
+            >
+              Сабақ жазбалары әзірге енгізілмеген
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {recentLessons.slice(0, 6).map((lesson) => (
+                <div
+                  key={lesson.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '12px 14px',
+                    backgroundColor: 'var(--color-surface)',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--color-border)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <IconCalendar size={16} color="var(--color-text-muted)" />
+                    <span style={{ fontSize: '14px', fontWeight: 500 }}>
+                      {formatDate(lesson.date)}
+                    </span>
+                  </div>
+                  <StatusBadge status={lesson.status} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

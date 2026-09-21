@@ -1,11 +1,13 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
+  shutdown: graceful
   forward-headers-strategy: native
   servlet:
     session:
       cookie:
         http-only: true
         same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
       timeout: 30m
   error:
     # Never expose stack traces or exception class names to clients
@@ -16,6 +18,12 @@ server:
 spring:
   application:
     name: backend
+  lifecycle:
+    timeout-per-shutdown-phase: 25s
+  session:
+    jdbc:
+      initialize-schema: never
+      table-name: medrese.SPRING_SESSION
   jackson:
     deserialization:
       fail-on-unknown-properties: true

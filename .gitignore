@@ -1,6 +1,8 @@
 # Build output — never commit compiled artifacts
 target/
 backend/target/
+frontend/node_modules/
+frontend/dist/
 
 # Ignore compiled archives, but preserve the Maven Wrapper JAR required on a fresh clone
 *.jar

@@ -1,0 +1,202 @@
+import React, { useState, useEffect } from 'react';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { LanguageProvider } from './context/LanguageContext';
+import { initTelegramApp, setTelegramBackButton } from './telegram/webapp';
+import { LoadingSpinner } from './components/common/LoadingSpinner';
+import { BottomNav } from './components/common/BottomNav';
+import type { ActiveTab } from './components/common/BottomNav';
+
+// Auth Screens
+import { LoginScreen } from './screens/auth/LoginScreen';
+import { RegisterScreen } from './screens/auth/RegisterScreen';
+import { PendingScreen } from './screens/auth/PendingScreen';
+import { BlockedScreen } from './screens/auth/BlockedScreen';
+
+// Teacher Screens
+import { TeacherDashboard } from './screens/teacher/TeacherDashboard';
+import { GroupScreen } from './screens/teacher/GroupScreen';
+import { StudentsListScreen } from './screens/teacher/StudentsListScreen';
+import { StudentProfileScreen } from './screens/teacher/StudentProfileScreen';
+import { TeacherQuranScreen } from './screens/teacher/TeacherQuranScreen';
+import { StatisticsScreen } from './screens/teacher/StatisticsScreen';
+
+// Student Screens
+import { StudentHomeScreen } from './screens/student/StudentHomeScreen';
+import { StudentLessonsScreen } from './screens/student/StudentLessonsScreen';
+import { StudentQuranScreen } from './screens/student/StudentQuranScreen';
+
+// Shared
+import { ProfileScreen } from './screens/shared/ProfileScreen';
+
+type TeacherSubScreen =
+  | { type: 'none' }
+  | { type: 'group'; groupCode: 'GROUP_1' | 'GROUP_2' }
+  | { type: 'studentProfile'; studentId: number }
+  | { type: 'quran' };
+
+const MainContent: React.FC = () => {
+  const { user, isLoading } = useAuth();
+
+  // Auth flow state
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+
+  // Teacher navigation state
+  const [teacherTab, setTeacherTab] = useState<ActiveTab>('home');
+  const [teacherSubScreen, setTeacherSubScreen] = useState<TeacherSubScreen>({ type: 'none' });
+
+  // Student navigation state
+  const [studentTab, setStudentTab] = useState<ActiveTab>('home');
+
+  // Telegram back button integration
+  useEffect(() => {
+    if (teacherSubScreen.type !== 'none') {
+      setTelegramBackButton(() => {
+        setTeacherSubScreen({ type: 'none' });
+      });
+    } else {
+      setTelegramBackButton(null);
+    }
+  }, [teacherSubScreen]);
+
+  if (isLoading) {
+    return (
+      <div className="app-container" style={{ justifyContent: 'center', alignItems: 'center' }}>
+        <LoadingSpinner message="ILM жүйесі жүктелуде..." fullScreen={true} />
+      </div>
+    );
+  }
+
+  // 1. Unauthenticated -> Login / Register
+  if (!user) {
+    return (
+      <div className="app-container">
+        {authMode === 'login' ? (
+          <LoginScreen onSwitchToRegister={() => setAuthMode('register')} />
+        ) : (
+          <RegisterScreen onSwitchToLogin={() => setAuthMode('login')} />
+        )}
+      </div>
+    );
+  }
+
+  // 2. Pending account status
+  if (user.status === 'PENDING') {
+    return (
+      <div className="app-container">
+        <PendingScreen />
+      </div>
+    );
+  }
+
+  // 3. Blocked account status
+  if (user.status === 'BLOCKED') {
+    return (
+      <div className="app-container">
+        <BlockedScreen />
+      </div>
+    );
+  }
+
+  // 4. Role: STUDENT
+  if (user.role === 'STUDENT') {
+    return (
+      <div className="app-container">
+        <div style={{ flex: 1, overflowY: 'auto' }}>
+          {studentTab === 'home' && (
+            <StudentHomeScreen
+              onNavigateTab={(tab) => setStudentTab(tab)}
+            />
+          )}
+          {studentTab === 'lessons' && <StudentLessonsScreen />}
+          {studentTab === 'quran' && <StudentQuranScreen />}
+          {studentTab === 'profile' && <ProfileScreen />}
+        </div>
+        <BottomNav activeTab={studentTab} onChangeTab={setStudentTab} />
+      </div>
+    );
+  }
+
+  // 5. Role: TEACHER or ADMIN
+  return (
+    <div className="app-container">
+      <div style={{ flex: 1, overflowY: 'auto' }}>
+        {/* Subscreens take precedence */}
+        {teacherSubScreen.type === 'group' && (
+          <GroupScreen
+            groupCode={teacherSubScreen.groupCode}
+            onBack={() => setTeacherSubScreen({ type: 'none' })}
+            onSelectStudent={(studentId) =>
+              setTeacherSubScreen({ type: 'studentProfile', studentId })
+            }
+          />
+        )}
+
+        {teacherSubScreen.type === 'studentProfile' && (
+          <StudentProfileScreen
+            studentId={teacherSubScreen.studentId}
+            onBack={() => setTeacherSubScreen({ type: 'none' })}
+          />
+        )}
+
+        {teacherSubScreen.type === 'quran' && <TeacherQuranScreen />}
+
+        {/* Root Tabs */}
+        {teacherSubScreen.type === 'none' && (
+          <>
+            {teacherTab === 'home' && (
+              <TeacherDashboard
+                onOpenGroup={(code) =>
+                  setTeacherSubScreen({ type: 'group', groupCode: code })
+                }
+                onOpenTodayLesson={() =>
+                  setTeacherSubScreen({ type: 'group', groupCode: 'GROUP_1' })
+                }
+                onOpenStudentsList={() => setTeacherTab('students')}
+              />
+            )}
+
+            {teacherTab === 'students' && (
+              <StudentsListScreen
+                onSelectStudent={(studentId) =>
+                  setTeacherSubScreen({ type: 'studentProfile', studentId })
+                }
+                onOpenGroup={(code) =>
+                  setTeacherSubScreen({ type: 'group', groupCode: code })
+                }
+              />
+            )}
+
+            {teacherTab === 'stats' && <StatisticsScreen />}
+
+            {teacherTab === 'profile' && <ProfileScreen />}
+          </>
+        )}
+      </div>
+
+      {/* Show BottomNav when on root screens */}
+      {teacherSubScreen.type === 'none' && (
+        <BottomNav
+          activeTab={teacherTab}
+          onChangeTab={(tab) => {
+            setTeacherSubScreen({ type: 'none' });
+            setTeacherTab(tab);
+          }}
+        />
+      )}
+    </div>
+  );
+};
+
+export default function App() {
+  useEffect(() => {
+    initTelegramApp();
+  }, []);
+
+  return (
+    <LanguageProvider>
+      <AuthProvider>
+        <MainContent />
+      </AuthProvider>
+    </LanguageProvider>
+  );
+}

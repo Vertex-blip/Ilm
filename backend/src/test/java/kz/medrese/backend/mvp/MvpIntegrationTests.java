@@ -2,6 +2,7 @@ package kz.medrese.backend.mvp;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,7 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -38,6 +39,7 @@ class MvpIntegrationTests {
     @Autowired NoteRepository notes;
     @Autowired AuditRepository audit;
     @Autowired PasswordEncoder passwords;
+    @Autowired JdbcTemplate jdbc;
 
     User admin;
     User teacher;
@@ -130,16 +132,18 @@ class MvpIntegrationTests {
     }
 
     @Test void loginUsesSessionAndLogoutInvalidatesIt() throws Exception {
-        MockHttpSession session = (MockHttpSession) mvc.perform(post("/api/auth/login")
+        Cookie session = mvc.perform(post("/api/auth/login")
                 .with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"student@example.com\",\"password\":\"ValidPassword123\"}"))
-                .andExpect(status().isOk()).andReturn().getRequest().getSession(false);
+                .andExpect(status().isOk()).andReturn().getResponse().getCookie("SESSION");
         assertThat(session).isNotNull();
-        mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isOk())
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM medrese.SPRING_SESSION", Integer.class)).isPositive();
+        mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("student@example.com"))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
-        mvc.perform(post("/api/auth/logout").session(session).with(csrf()))
+        mvc.perform(post("/api/auth/logout").cookie(session).with(csrf()))
                 .andExpect(status().isNoContent());
+        mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isForbidden());
     }
 
     @Test void pendingCanSeeProfileButCannotUseLearningApi() throws Exception {
@@ -150,14 +154,14 @@ class MvpIntegrationTests {
     }
 
     @Test void blockingTakesEffectOnNextRequest() throws Exception {
-        MockHttpSession session = (MockHttpSession) mvc.perform(post("/api/auth/login")
+        Cookie session = mvc.perform(post("/api/auth/login")
                 .with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"student@example.com\",\"password\":\"ValidPassword123\"}"))
-                .andExpect(status().isOk()).andReturn().getRequest().getSession(false);
-        mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isOk());
+                .andExpect(status().isOk()).andReturn().getResponse().getCookie("SESSION");
+        mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isOk());
         student.status = AccountStatus.BLOCKED;
         users.save(student);
-        mvc.perform(get("/api/auth/me").session(session))
+        mvc.perform(get("/api/auth/me").cookie(session))
                 .andExpect(status().isForbidden());
     }
 
