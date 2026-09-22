@@ -21,8 +21,13 @@ class AdminController {
     }
 
     @PostMapping("/teachers")
-    ResponseEntity<ApiDtos.UserView> createTeacher(@Valid @RequestBody ApiDtos.Register input) {
+    ResponseEntity<ApiDtos.UserView> createTeacher(@Valid @RequestBody ApiDtos.TeacherCreate input) {
         return ResponseEntity.status(HttpStatus.CREATED).body(admin.createTeacher(input));
+    }
+
+    @PutMapping("/teachers/{id}")
+    ApiDtos.UserView editTeacher(@PathVariable Long id, @Valid @RequestBody ApiDtos.TeacherEdit input) {
+        return admin.editTeacher(id, input);
     }
 
     @PutMapping("/teachers/{id}/groups")

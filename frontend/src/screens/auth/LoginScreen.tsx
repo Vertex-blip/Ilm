@@ -15,6 +15,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onSwitchToRegister }) 
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -69,7 +70,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onSwitchToRegister }) 
             <input
               type="text"
               className="form-input"
-              placeholder="user@ilm.kz"
+              placeholder="Email немесе username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -79,15 +80,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onSwitchToRegister }) 
 
           <div className="form-group">
             <label className="form-label">{t.password}</label>
-            <input
-              type="password"
+            <div style={{ position: 'relative' }}><input
+              type={showPassword ? 'text' : 'password'}
               className="form-input"
               placeholder="••••••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               autoComplete="current-password"
-            />
+              style={{ paddingRight: '48px' }}
+            /><button type="button" aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
+              aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}
+              style={{ position: 'absolute', right: 8, top: 0, bottom: 0, border: 0, background: 'transparent', cursor: 'pointer' }}>👁</button></div>
           </div>
 
           {/* Action Buttons */}

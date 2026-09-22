@@ -31,4 +31,8 @@ export const authApi = {
       method: 'GET',
     });
   },
+  changePassword: (currentPassword: string, newPassword: string): Promise<UserView> =>
+    request<UserView>('/api/auth/change-password', {
+      method: 'POST', body: JSON.stringify({ currentPassword, newPassword }),
+    }),
 };

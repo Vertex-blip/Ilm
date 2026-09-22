@@ -187,7 +187,7 @@ class MvpIntegrationTests {
                 .andExpect(status().isForbidden());
     }
 
-    @Test void teacherOnlySeesAssignedGroupAndCanApproveIntoAssignedGroup() throws Exception {
+    @Test void teacherOnlySeesAssignedGroupAndNotUngroupedStudents() throws Exception {
         mvc.perform(get("/api/students/" + student.id).with(user(teacher.email).roles("TEACHER")))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/students/" + other.id).with(user(teacher.email).roles("TEACHER")))
@@ -199,23 +199,66 @@ class MvpIntegrationTests {
         mvc.perform(post("/api/students/" + pending.id + "/approve").with(user(teacher.email).roles("TEACHER"))
                 .with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"groupCode\":\"GROUP_1\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACTIVE"));
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/students/" + pending.id).with(user(teacher.email).roles("TEACHER")))
+                .andExpect(status().isForbidden());
     }
 
     @Test void adminCreatesTeacherAndAssignsGroupsButTeacherCannot() throws Exception {
         mvc.perform(post("/api/admin/teachers").with(user(teacher.email).roles("TEACHER"))
-                .with(csrf()).contentType(MediaType.APPLICATION_JSON).content(registerBody("teach2@example.com")))
+                .with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"teach2\",\"temporaryPassword\":\"ValidPassword123\",\"fullName\":\"New Person\",\"groupCodes\":[\"GROUP_1\"]}"))
                 .andExpect(status().isForbidden());
         String body = mvc.perform(post("/api/admin/teachers").with(user(admin.email).roles("ADMIN"))
-                .with(csrf()).contentType(MediaType.APPLICATION_JSON).content(registerBody("teach2@example.com")))
+                .with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"teach2\",\"temporaryPassword\":\"ValidPassword123\",\"fullName\":\"New Person\",\"groupCodes\":[\"GROUP_1\"]}"))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.role").value("TEACHER"))
                 .andReturn().getResponse().getContentAsString();
         Long id = json.readTree(body).get("id").asLong();
+        User created = users.findById(id).orElseThrow();
+        assertThat(created.mustChangePassword).isTrue();
+        assertThat(created.passwordHash).isNotEqualTo("ValidPassword123");
+        assertThat(passwords.matches("ValidPassword123", created.passwordHash)).isTrue();
+        mvc.perform(get("/api/students").with(user(created.email).roles("TEACHER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/auth/change-password").with(user(created.email).roles("TEACHER"))
+                .with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"ValidPassword123\",\"newPassword\":\"DifferentPassword123\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mustChangePassword").value(false));
+        assertThat(passwords.matches("DifferentPassword123", users.findById(id).orElseThrow().passwordHash)).isTrue();
+        mvc.perform(put("/api/admin/teachers/" + id).with(user(admin.email).roles("ADMIN"))
+                .with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"teach3\",\"fullName\":\"Edited Teacher\",\"groupCodes\":[\"GROUP_2\"]}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("teach3"));
+        assertThat(teacherGroups.findByTeacherId(id)).hasSize(1);
         mvc.perform(put("/api/admin/teachers/" + id + "/groups").with(user(admin.email).roles("ADMIN"))
                 .with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"groupCodes\":[\"GROUP_1\",\"GROUP_2\"]}"))
                 .andExpect(status().isOk());
         assertThat(teacherGroups.findByTeacherId(id)).hasSize(2);
+    }
+
+    @Test void temporaryTeacherPasswordRequiresChangeBeforeGroupAccess() throws Exception {
+        mvc.perform(post("/api/admin/teachers").with(user(admin.email).roles("ADMIN"))
+                .with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"firstlogin\",\"temporaryPassword\":\"TemporaryPass123\",\"fullName\":\"First Teacher\",\"groupCodes\":[\"GROUP_1\"]}"))
+                .andExpect(status().isCreated());
+        Cookie session = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"firstlogin\",\"password\":\"TemporaryPass123\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mustChangePassword").value(true))
+                .andReturn().getResponse().getCookie("SESSION");
+        assertThat(session).isNotNull();
+        mvc.perform(get("/api/students").cookie(session)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/auth/change-password").cookie(session).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"TemporaryPass123\",\"newPassword\":\"TemporaryPass123\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/auth/change-password").cookie(session).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"TemporaryPass123\",\"newPassword\":\"PersonalPassword123\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mustChangePassword").value(false));
+        mvc.perform(get("/api/students").cookie(session)).andExpect(status().isOk());
+        mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"firstlogin\",\"password\":\"TemporaryPass123\"}"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test void adminCanListUsersAndInspectTeacherAssignments() throws Exception {
@@ -286,7 +329,7 @@ class MvpIntegrationTests {
 
     @Test void statisticsRespectTeacherGroupsAndStudentOwnership() throws Exception {
         mvc.perform(get("/api/stats").with(user(teacher.email).roles("TEACHER")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalStudents").value(2))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalStudents").value(1))
                 .andExpect(jsonPath("$.studentsPerGroup.GROUP_1").value(1))
                 .andExpect(jsonPath("$.studentsPerGroup.GROUP_2").value(0));
         mvc.perform(get("/api/stats/me").with(user(student.email).roles("STUDENT")))

@@ -26,6 +26,7 @@ class User extends TimedEntity {
     @Column(nullable = false, unique = true) String email;
     @Column(name = "password_hash", nullable = false) String passwordHash;
     @Column(name = "full_name", nullable = false) String fullName;
+    @Column(name = "must_change_password", nullable = false) boolean mustChangePassword;
     @Enumerated(EnumType.STRING) @Column(nullable = false) Role role;
     @Enumerated(EnumType.STRING) @Column(nullable = false) AccountStatus status;
 }

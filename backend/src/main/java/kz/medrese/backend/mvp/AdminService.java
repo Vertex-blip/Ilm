@@ -60,20 +60,63 @@ class AdminService {
     }
 
     @Transactional
-    ApiDtos.UserView createTeacher(ApiDtos.Register input) {
+    ApiDtos.UserView createTeacher(ApiDtos.TeacherCreate input) {
         User actor = admin();
-        String email = AuthService.normalizeEmail(input.email());
-        if (users.existsByEmail(email)) throw ApiFailure.conflict("Email is already registered");
-        if (input.fullName().trim().length() < 2) throw ApiFailure.invalid("Invalid full name");
+        String username = validUsername(input.username());
+        if (users.existsByEmail(username)) throw ApiFailure.conflict("Username is already registered");
+        validateCodes(input.groupCodes());
         User teacher = new User();
-        teacher.email = email;
-        teacher.passwordHash = passwords.encode(input.password());
+        teacher.email = username;
         teacher.fullName = input.fullName().trim();
+        teacher.passwordHash = passwords.encode(input.temporaryPassword());
+        teacher.mustChangePassword = true;
         teacher.role = Role.TEACHER;
         teacher.status = AccountStatus.ACTIVE;
         users.save(teacher);
+        saveGroups(teacher.id, input.groupCodes());
         audit.record(actor.id, "USER_CREATED", "USER", teacher.id);
         return AuthService.view(teacher);
+    }
+
+    @Transactional
+    ApiDtos.UserView editTeacher(Long id, ApiDtos.TeacherEdit input) {
+        User actor = admin();
+        User teacher = users.findById(id).orElseThrow(ApiFailure::missing);
+        if (teacher.role != Role.TEACHER) throw ApiFailure.invalid("User is not a teacher");
+        String username = AuthService.normalizeLogin(input.username());
+        if (!teacher.email.equals(username)) {
+            username = validUsername(username);
+            if (users.existsByEmail(username)) throw ApiFailure.conflict("Username is already registered");
+        }
+        validateCodes(input.groupCodes());
+        teacher.email = username;
+        teacher.fullName = input.fullName().trim();
+        users.save(teacher);
+        teacherGroups.deleteByTeacherId(id);
+        teacherGroups.flush();
+        saveGroups(id, input.groupCodes());
+        audit.record(actor.id, "TEACHER_UPDATED", "USER", id);
+        return AuthService.view(teacher);
+    }
+
+    private static String validUsername(String value) {
+        String username = AuthService.normalizeLogin(value);
+        if (!username.matches("[a-z0-9][a-z0-9._-]{2,63}")) throw ApiFailure.invalid("Invalid username");
+        return username;
+    }
+
+    private static void validateCodes(Set<String> codes) {
+        if (codes.stream().anyMatch(code -> code == null || (!code.equals("GROUP_1") && !code.equals("GROUP_2"))))
+            throw ApiFailure.invalid("Unknown group");
+    }
+
+    private void saveGroups(Long id, Set<String> codes) {
+        for (String code : codes) {
+            TeacherGroup assignment = new TeacherGroup();
+            assignment.teacherId = id;
+            assignment.groupId = students.group(code).id;
+            teacherGroups.save(assignment);
+        }
     }
 
     @Transactional

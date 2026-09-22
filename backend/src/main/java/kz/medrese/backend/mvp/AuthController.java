@@ -80,4 +80,9 @@ class AuthController {
 
     @GetMapping("/me")
     ApiDtos.UserView me() { return AuthService.view(auth.current()); }
+
+    @PostMapping("/change-password")
+    ApiDtos.UserView changePassword(@Valid @RequestBody ApiDtos.ChangePassword input) {
+        return auth.changePassword(input);
+    }
 }

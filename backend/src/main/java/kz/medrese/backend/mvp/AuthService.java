@@ -25,6 +25,19 @@ class AuthService {
     static String normalizeEmail(String email) {
         return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
+    static String normalizeLogin(String login) { return normalizeEmail(login); }
+
+    @Transactional
+    ApiDtos.UserView changePassword(ApiDtos.ChangePassword input) {
+        User user = current();
+        if (!passwords.matches(input.currentPassword(), user.passwordHash)) throw ApiFailure.invalid("Invalid current password");
+        if (passwords.matches(input.newPassword(), user.passwordHash)) throw ApiFailure.invalid("Choose a different password");
+        user.passwordHash = passwords.encode(input.newPassword());
+        user.mustChangePassword = false;
+        users.save(user);
+        audit.record(user.id, "PASSWORD_CHANGED", "USER", user.id);
+        return view(user);
+    }
 
     @Transactional
     ApiDtos.UserView register(ApiDtos.Register input) {
@@ -53,7 +66,7 @@ class AuthService {
     }
 
     static ApiDtos.UserView view(User user) {
-        return new ApiDtos.UserView(user.id, user.email, user.fullName, user.role, user.status,
+        return new ApiDtos.UserView(user.id, user.email, user.fullName, user.role, user.status, user.mustChangePassword,
                 user.createdAt, user.updatedAt);
     }
 }

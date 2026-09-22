@@ -14,6 +14,7 @@ export interface UserView {
   fullName: string;
   role: Role;
   status: AccountStatus;
+  mustChangePassword: boolean;
   createdAt: string;
   updatedAt: string;
 }

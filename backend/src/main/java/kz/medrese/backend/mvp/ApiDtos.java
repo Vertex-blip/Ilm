@@ -16,6 +16,15 @@ final class ApiDtos {
                  @NotBlank @Size(max = 128) String password) { }
     record GroupChange(@NotBlank String groupCode) { }
     record TeacherGroups(@NotNull Set<String> groupCodes) { }
+    record TeacherCreate(@NotBlank @Size(min = 3, max = 64) String username,
+                         @NotBlank @Size(min = 2, max = 160) String fullName,
+                         @NotBlank @Size(min = 12, max = 128) String temporaryPassword,
+                         @NotNull Set<String> groupCodes) { }
+    record TeacherEdit(@NotBlank @Size(min = 3, max = 64) String username,
+                       @NotBlank @Size(min = 2, max = 160) String fullName,
+                       @NotNull Set<String> groupCodes) { }
+    record ChangePassword(@NotBlank String currentPassword,
+                          @NotBlank @Size(min = 12, max = 128) String newPassword) { }
     record StatusChange(@NotNull AccountStatus status) { }
     record RoleChange(@NotNull Role role) { }
     record LessonInput(@NotNull LessonStatus status, @Size(max = 2000) String teacherNote) { }
@@ -27,6 +36,7 @@ final class ApiDtos {
     record NoteInput(@NotBlank @Size(max = 4000) String text) { }
 
     record UserView(Long id, String email, String fullName, Role role, AccountStatus status,
+                    boolean mustChangePassword,
                     Instant createdAt, Instant updatedAt) { }
     record StudentView(Long id, String email, String fullName, AccountStatus status,
                        String groupCode, Instant createdAt, Instant updatedAt) { }

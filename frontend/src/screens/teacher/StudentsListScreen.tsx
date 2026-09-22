@@ -9,11 +9,13 @@ import type { StudentView } from '../../types/api';
 import { IconChevronRight } from '../../components/common/Icons';
 
 interface StudentsListScreenProps {
+  assignedGroups: Array<'GROUP_1' | 'GROUP_2'>;
   onSelectStudent: (studentId: number) => void;
   onOpenGroup: (groupCode: 'GROUP_1' | 'GROUP_2') => void;
 }
 
 export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
+  assignedGroups,
   onSelectStudent,
   onOpenGroup,
 }) => {
@@ -70,7 +72,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
             marginBottom: '16px',
           }}
         >
-          <button
+          {assignedGroups.includes('GROUP_1') && <button
             onClick={() => onOpenGroup('GROUP_1')}
             className="card"
             style={{
@@ -90,9 +92,9 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
               </div>
             </div>
             <IconChevronRight size={16} color="var(--color-text-muted)" />
-          </button>
+          </button>}
 
-          <button
+          {assignedGroups.includes('GROUP_2') && <button
             onClick={() => onOpenGroup('GROUP_2')}
             className="card"
             style={{
@@ -112,7 +114,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
               </div>
             </div>
             <IconChevronRight size={16} color="var(--color-text-muted)" />
-          </button>
+          </button>}
         </div>
 
         {/* Search Bar */}
@@ -263,7 +265,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
                         {student.fullName}
                       </div>
                       <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-                        {student.groupCode || 'Топсыз'} • {student.email}
+                        {student.groupCode || 'Топсыз'}{student.email.endsWith('@ilm.invalid') ? '' : ` • ${student.email}`}
                       </div>
                     </div>
                   </div>

@@ -16,12 +16,14 @@ import {
 } from '../../components/common/Icons';
 
 interface TeacherDashboardProps {
+  assignedGroups: Array<'GROUP_1' | 'GROUP_2'>;
   onOpenGroup: (groupCode: 'GROUP_1' | 'GROUP_2') => void;
   onOpenTodayLesson: () => void;
   onOpenStudentsList: () => void;
 }
 
 export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
+  assignedGroups,
   onOpenGroup,
   onOpenTodayLesson,
   onOpenStudentsList,
@@ -272,7 +274,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
         </div>
 
         {/* Primary Action: Бүгінгі сабақ → */}
-        <div style={{ marginBottom: '24px' }}>
+        {assignedGroups.length > 0 && <div style={{ marginBottom: '24px' }}>
           <button
             onClick={onOpenTodayLesson}
             className="btn btn-primary"
@@ -290,7 +292,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
             </div>
             <IconArrowRight size={18} />
           </button>
-        </div>
+        </div>}
 
         {/* Groups Section: Exactly GROUP_1 and GROUP_2 */}
         <div>
@@ -326,6 +328,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {/* GROUP_1 Card */}
+            {assignedGroups.includes('GROUP_1') &&
             <div
               onClick={() => onOpenGroup('GROUP_1')}
               className="card"
@@ -361,9 +364,10 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                 </div>
               </div>
               <IconChevronRight size={18} color="var(--color-text-muted)" />
-            </div>
+            </div>}
 
             {/* GROUP_2 Card */}
+            {assignedGroups.includes('GROUP_2') &&
             <div
               onClick={() => onOpenGroup('GROUP_2')}
               className="card"
@@ -399,7 +403,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                 </div>
               </div>
               <IconChevronRight size={18} color="var(--color-text-muted)" />
-            </div>
+            </div>}
           </div>
         </div>
       </div>

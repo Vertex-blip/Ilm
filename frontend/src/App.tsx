@@ -11,6 +11,9 @@ import { LoginScreen } from './screens/auth/LoginScreen';
 import { RegisterScreen } from './screens/auth/RegisterScreen';
 import { PendingScreen } from './screens/auth/PendingScreen';
 import { BlockedScreen } from './screens/auth/BlockedScreen';
+import { ChangePasswordScreen } from './screens/auth/ChangePasswordScreen';
+import { TeachersScreen } from './screens/admin/TeachersScreen';
+import { request } from './api/client';
 
 // Teacher Screens
 import { TeacherDashboard } from './screens/teacher/TeacherDashboard';
@@ -42,10 +45,17 @@ const MainContent: React.FC = () => {
 
   // Teacher navigation state
   const [teacherTab, setTeacherTab] = useState<ActiveTab>('home');
+  const [adminTeachers, setAdminTeachers] = useState(false);
+  const [assignedGroups, setAssignedGroups] = useState<Array<'GROUP_1' | 'GROUP_2'>>([]);
   const [teacherSubScreen, setTeacherSubScreen] = useState<TeacherSubScreen>({ type: 'none' });
 
   // Student navigation state
   const [studentTab, setStudentTab] = useState<ActiveTab>('home');
+  useEffect(() => {
+    if (user?.role === 'TEACHER' && !user.mustChangePassword) {
+      request<string[]>('/api/teacher/groups').then(codes => setAssignedGroups(codes.filter((c): c is 'GROUP_1' | 'GROUP_2' => c === 'GROUP_1' || c === 'GROUP_2'))).catch(() => setAssignedGroups([]));
+    }
+  }, [user?.id, user?.role, user?.mustChangePassword]);
 
   // Telegram back button integration
   useEffect(() => {
@@ -96,6 +106,7 @@ const MainContent: React.FC = () => {
       </div>
     );
   }
+  if (user.mustChangePassword) return <ChangePasswordScreen />;
 
   // 4. Role: STUDENT
   if (user.role === 'STUDENT') {
@@ -119,7 +130,9 @@ const MainContent: React.FC = () => {
   // 5. Role: TEACHER or ADMIN
   return (
     <div className="app-container">
+      {user.role === 'ADMIN' && <button className="btn btn-secondary" onClick={() => setAdminTeachers(!adminTeachers)}>{adminTeachers ? 'Басты бет' : 'Ұстаздарды басқару'}</button>}
       <div style={{ flex: 1, overflowY: 'auto' }}>
+        {adminTeachers && user.role === 'ADMIN' ? <TeachersScreen /> : <>
         {/* Subscreens take precedence */}
         {teacherSubScreen.type === 'group' && (
           <GroupScreen
@@ -145,11 +158,12 @@ const MainContent: React.FC = () => {
           <>
             {teacherTab === 'home' && (
               <TeacherDashboard
+                assignedGroups={user.role === 'ADMIN' ? ['GROUP_1', 'GROUP_2'] : assignedGroups}
                 onOpenGroup={(code) =>
                   setTeacherSubScreen({ type: 'group', groupCode: code })
                 }
                 onOpenTodayLesson={() =>
-                  setTeacherSubScreen({ type: 'group', groupCode: 'GROUP_1' })
+                  setTeacherSubScreen({ type: 'group', groupCode: assignedGroups[0] || 'GROUP_1' })
                 }
                 onOpenStudentsList={() => setTeacherTab('students')}
               />
@@ -157,6 +171,7 @@ const MainContent: React.FC = () => {
 
             {teacherTab === 'students' && (
               <StudentsListScreen
+                assignedGroups={user.role === 'ADMIN' ? ['GROUP_1', 'GROUP_2'] : assignedGroups}
                 onSelectStudent={(studentId) =>
                   setTeacherSubScreen({ type: 'studentProfile', studentId })
                 }
@@ -171,10 +186,11 @@ const MainContent: React.FC = () => {
             {teacherTab === 'profile' && <ProfileScreen />}
           </>
         )}
+        </>}
       </div>
 
       {/* Show BottomNav when on root screens */}
-      {teacherSubScreen.type === 'none' && (
+      {teacherSubScreen.type === 'none' && !adminTeachers && (
         <BottomNav
           activeTab={teacherTab}
           onChangeTab={(tab) => {

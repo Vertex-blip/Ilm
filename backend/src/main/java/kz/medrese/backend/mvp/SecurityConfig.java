@@ -58,6 +58,8 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/health", "/api/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/auth/change-password").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/teacher/groups").hasRole("TEACHER")
                 .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/students/me").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/students/me/lessons", "/api/students/me/quran-progress",
                         "/api/stats/me").hasRole("STUDENT")
@@ -69,6 +71,7 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/students/*/approve", "/api/students/*/quran-progress",
                         "/api/students/*/notes").hasAnyRole("TEACHER", "ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/admin/teachers").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/admin/teachers/*").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/admin/users", "/api/admin/users/*",
                         "/api/admin/teachers/*/groups").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/admin/teachers/*/groups").hasRole("ADMIN")

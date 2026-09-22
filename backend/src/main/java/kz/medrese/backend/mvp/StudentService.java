@@ -59,19 +59,21 @@ class StudentService {
 
     private boolean allowed(User actor, StudentProfile profile) {
         return actor.role == Role.ADMIN ||
-                (actor.role == Role.TEACHER && (profile.groupId == null
-                        ? teacherGroups.existsByTeacherId(actor.id) :
-                        teacherGroups.existsByTeacherIdAndGroupId(actor.id, profile.groupId)));
+                (actor.role == Role.TEACHER && profile.groupId != null &&
+                        teacherGroups.existsByTeacherIdAndGroupId(actor.id, profile.groupId));
     }
 
     @Transactional
     ApiDtos.StudentView approve(Long studentId, ApiDtos.GroupChange input) {
         User actor = auth.current();
-        StudentProfile profile = authorize(studentId);
+        requireStaff(actor);
         User student = users.findById(studentId).orElseThrow(ApiFailure::missing);
+        if (student.role != Role.STUDENT) throw ApiFailure.missing();
         if (student.status != AccountStatus.PENDING) throw ApiFailure.conflict("Student is not pending");
         StudentGroup group = group(input.groupCode());
         requireGroupAccess(actor, group.id);
+        StudentProfile profile = profile(studentId);
+        if (!allowed(actor, profile)) throw ApiFailure.forbidden();
         profile.groupId = group.id;
         student.status = AccountStatus.ACTIVE;
         profiles.save(profile);

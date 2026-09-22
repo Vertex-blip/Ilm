@@ -34,6 +34,15 @@ class ActiveAccountFilter extends OncePerRequestFilter {
                 response.getWriter().write("{\"status\":403,\"error\":\"Forbidden\",\"message\":\"Access denied\"}");
                 return;
             }
+            if (user.mustChangePassword && !request.getRequestURI().equals("/api/auth/change-password")
+                    && !request.getRequestURI().equals("/api/auth/logout")
+                    && !request.getRequestURI().equals("/api/auth/me")
+                    && !request.getRequestURI().equals("/api/auth/csrf")) {
+                response.setStatus(403);
+                response.setContentType("application/json");
+                response.getWriter().write("{\"status\":403,\"error\":\"Forbidden\",\"message\":\"Password change required\"}");
+                return;
+            }
             UserDetails refreshed = details.loadUserByUsername(user.email);
             SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                     refreshed, null, refreshed.getAuthorities()));
