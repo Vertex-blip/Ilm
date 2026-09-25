@@ -42,6 +42,7 @@ class StudentProfile extends TimedEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
     @Column(name = "user_id", nullable = false, unique = true) Long userId;
     @Column(name = "group_id") Long groupId;
+    @Column(name = "memorized_juz", nullable = false) int memorizedJuz;
 }
 
 @Entity @Table(name = "teacher_groups", schema = "medrese")
@@ -69,11 +70,26 @@ class QuranProgress extends TimedEntity {
     @Column(nullable = false) int surah;
     @Column(name = "ayah_from", nullable = false) int ayahFrom;
     @Column(name = "ayah_to", nullable = false) int ayahTo;
+    @Column(name = "page_from") Integer pageFrom;
+    @Column(name = "page_to") Integer pageTo;
     Integer juz;
     @Enumerated(EnumType.STRING) @Column(name = "progress_type", nullable = false) ProgressType type;
     @Enumerated(EnumType.STRING) @Column(nullable = false) ProgressQuality quality;
     String note;
     @Column(name = "recorded_by", nullable = false) Long recordedBy;
+}
+
+@Entity @Table(name = "student_tasks", schema = "medrese")
+class StudentTask extends TimedEntity {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
+    @Column(name = "student_id", nullable = false) Long studentId;
+    @Enumerated(EnumType.STRING) @Column(name = "task_type", nullable = false) ProgressType type;
+    @Column(name = "page_from", nullable = false) int pageFrom;
+    @Column(name = "page_to", nullable = false) int pageTo;
+    @Column(name = "due_date", nullable = false) LocalDate dueDate;
+    String note;
+    @Column(nullable = false) boolean completed;
+    @Column(name = "assigned_by", nullable = false) Long assignedBy;
 }
 
 @Entity @Table(name = "teacher_notes", schema = "medrese")

@@ -8,8 +8,6 @@ interface Translations {
   appSubtitle: string;
   systemName: string;
   motto: string;
-  hadithText: string;
-  hadithSource: string;
   footerText: string;
   login: string;
   register: string;
@@ -20,7 +18,6 @@ interface Translations {
   loginButton: string;
   registerButton: string;
   logoutButton: string;
-  studentNotice: string;
   pendingTitle: string;
   pendingDesc: string;
   blockedTitle: string;
@@ -91,8 +88,6 @@ const translations: Record<Language, Translations> = {
     appSubtitle: 'Медресе білім басқару жүйесі',
     systemName: 'Медресе білім басқару жүйесі',
     motto: '«Білімді ұрпақ — жақсы қоғамның негізі»',
-    hadithText: '«Ең жақсыңыз — Құран үйренген және үйреткендеріңіз.»',
-    hadithSource: '— Бұхари',
     footerText: 'ILM — білімге бастайтын сенімді жол',
     login: 'Кіру',
     register: 'Тіркелу',
@@ -103,7 +98,6 @@ const translations: Record<Language, Translations> = {
     loginButton: 'Кіру',
     registerButton: 'Тіркелу',
     logoutButton: 'Жүйеден шығу',
-    studentNotice: 'Студенттер өздері тіркеле алады. Ұстаздар аккаунтын әкімшілік құрады.',
     pendingTitle: 'Аккаунт растауды күтуде',
     pendingDesc: 'Аккаунт құрылды. Ұстаз немесе әкімші растағаннан кейін жүйеге толық кіре аласыз.',
     blockedTitle: 'Аккаунт бұғатталған',
@@ -172,8 +166,6 @@ const translations: Record<Language, Translations> = {
     appSubtitle: 'Медресе білім басқару жүйесі',
     systemName: 'Медресе білім басқару жүйесі',
     motto: '«Образованное поколение — основа благополучного общества»',
-    hadithText: '«Лучший из вас тот, кто изучает Коран и обучает ему других.»',
-    hadithSource: '— Бухари',
     footerText: 'ILM — надежный путь к знаниям',
     login: 'Войти',
     register: 'Регистрация',
@@ -184,7 +176,6 @@ const translations: Record<Language, Translations> = {
     loginButton: 'Войти',
     registerButton: 'Зарегистрироваться',
     logoutButton: 'Выйти из системы',
-    studentNotice: 'Студенты регистрируются самостоятельно. Аккаунты преподавателей создаются администрацией.',
     pendingTitle: 'Аккаунт ожидает подтверждения',
     pendingDesc: 'Аккаунт создан. После подтверждения преподавателем или администратором вам будет открыт полный доступ.',
     blockedTitle: 'Аккаунт заблокирован',

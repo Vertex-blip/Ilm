@@ -3,7 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Logo } from '../../components/common/Logo';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
-import { IconArrowLeft, IconUser } from '../../components/common/Icons';
+import { IconArrowLeft } from '../../components/common/Icons';
 
 interface RegisterScreenProps {
   onSwitchToLogin: () => void;
@@ -180,41 +180,6 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onSwitchToLogin 
           </div>
         </form>
 
-        {/* Notice */}
-        <div
-          style={{
-            marginTop: '20px',
-            padding: '12px 14px',
-            backgroundColor: 'var(--color-surface)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-md)',
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: '12px',
-          }}
-        >
-          <div
-            style={{
-              padding: '6px',
-              borderRadius: '50%',
-              backgroundColor: 'var(--color-surface-subtle)',
-              color: 'var(--color-text-secondary)',
-              display: 'flex',
-            }}
-          >
-            <IconUser size={16} />
-          </div>
-          <p
-            style={{
-              fontSize: '12.5px',
-              color: 'var(--color-text-secondary)',
-              lineHeight: 1.45,
-              margin: 0,
-            }}
-          >
-            {t.studentNotice}
-          </p>
-        </div>
       </div>
     </div>
   );

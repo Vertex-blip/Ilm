@@ -15,7 +15,6 @@ interface StudentsListScreenProps {
 }
 
 export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
-  assignedGroups,
   onSelectStudent,
   onOpenGroup,
 }) => {
@@ -72,7 +71,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
             marginBottom: '16px',
           }}
         >
-          {assignedGroups.includes('GROUP_1') && <button
+          <button
             onClick={() => onOpenGroup('GROUP_1')}
             className="card"
             style={{
@@ -92,9 +91,9 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
               </div>
             </div>
             <IconChevronRight size={16} color="var(--color-text-muted)" />
-          </button>}
+          </button>
 
-          {assignedGroups.includes('GROUP_2') && <button
+          <button
             onClick={() => onOpenGroup('GROUP_2')}
             className="card"
             style={{
@@ -114,7 +113,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
               </div>
             </div>
             <IconChevronRight size={16} color="var(--color-text-muted)" />
-          </button>}
+          </button>
         </div>
 
         {/* Search Bar */}
@@ -271,21 +270,27 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
                   </div>
 
                   {student.status === 'PENDING' ? (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setApprovingStudent(student);
-                      }}
-                      className="btn btn-primary"
-                      style={{
-                        minHeight: '34px',
-                        padding: '4px 12px',
-                        fontSize: '12.5px',
-                        borderRadius: 'var(--radius-sm)',
-                      }}
-                    >
-                      Растау
-                    </button>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <button
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          if (!window.confirm(`${student.fullName} өтінішін қабылдамай, жою керек пе?`)) return;
+                          try { await studentApi.deleteStudent(student.id); await fetchStudents(); }
+                          catch (err) { setError(err instanceof Error ? err.message : 'Өтініш жойылмады'); }
+                        }}
+                        className="btn btn-secondary"
+                        style={{ minHeight: '34px', padding: '4px 10px', fontSize: '12px' }}
+                      >
+                        Қабылдамау
+                      </button>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setApprovingStudent(student); }}
+                        className="btn btn-primary"
+                        style={{ minHeight: '34px', padding: '4px 12px', fontSize: '12.5px' }}
+                      >
+                        Растау
+                      </button>
+                    </div>
                   ) : (
                     <IconChevronRight size={18} color="var(--color-text-muted)" />
                   )}

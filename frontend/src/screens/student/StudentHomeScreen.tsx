@@ -7,7 +7,7 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { statsApi } from '../../api/stats';
 import { learningApi } from '../../api/learning';
 import { studentApi } from '../../api/students';
-import type { OwnSummary, LessonView, StudentView } from '../../types/api';
+import type { OwnSummary, LessonView, StudentView, StudentTaskView } from '../../types/api';
 import { IconBook, IconChart, IconArrowRight, IconCalendar } from '../../components/common/Icons';
 
 interface StudentHomeScreenProps {
@@ -20,6 +20,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
   const [studentProfile, setStudentProfile] = useState<StudentView | null>(null);
   const [stats, setStats] = useState<OwnSummary | null>(null);
   const [recentLessons, setRecentLessons] = useState<LessonView[]>([]);
+  const [tasks, setTasks] = useState<StudentTaskView[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,15 +30,17 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
       setIsLoading(true);
       setError(null);
       try {
-        const [profile, ownStats, lessons] = await Promise.all([
+        const [profile, ownStats, lessons, ownTasks] = await Promise.all([
           studentApi.getOwnProfile(),
           statsApi.getOwnSummary(),
           learningApi.getOwnLessons(),
+          learningApi.getOwnTasks(),
         ]);
         if (mounted) {
           setStudentProfile(profile);
           setStats(ownStats);
           setRecentLessons(lessons);
+          setTasks(ownTasks);
         }
       } catch (err: unknown) {
         if (mounted) {
@@ -76,12 +79,6 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
       <Header showGreeting={true} />
 
       <div style={{ padding: '16px' }}>
-        {/* Inset Hadith Quote Card */}
-        <div className="quote-card">
-          <div className="quote-text">{t.hadithText}</div>
-          <div className="quote-source">{t.hadithSource}</div>
-        </div>
-
         {error && <ErrorBanner message={error} />}
 
         {/* Group Badge */}
@@ -113,6 +110,22 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
             >
               {studentProfile.groupCode || 'Топсыз'}
             </span>
+          </div>
+        )}
+
+        {tasks.length > 0 && (
+          <div style={{ marginBottom: '18px' }}>
+            <h3 style={{ fontSize: '16px', margin: '0 0 10px' }}>Ұстаз берген тапсырмалар</h3>
+            {tasks.slice(0, 3).map((task) => (
+              <div key={task.id} className="card" style={{ padding: '12px 14px', marginBottom: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                  <strong style={{ fontSize: '13px' }}>{task.type === 'NEW_MEMORIZATION' ? 'Жаңа жаттау' : 'Қайталау'}</strong>
+                  <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{formatDate(task.dueDate)}</span>
+                </div>
+                <div style={{ fontSize: '13px', marginTop: '4px' }}>{task.pageFrom}–{task.pageTo} бет · {task.pageTo - task.pageFrom + 1} бет</div>
+                {task.note && <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '4px' }}>{task.note}</div>}
+              </div>
+            ))}
           </div>
         )}
 

@@ -25,6 +25,7 @@ export interface StudentView {
   fullName: string;
   status: AccountStatus;
   groupCode: 'GROUP_1' | 'GROUP_2' | null;
+  memorizedJuz: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -47,11 +48,27 @@ export interface ProgressView {
   surah: number;
   ayahFrom: number;
   ayahTo: number;
+  pageFrom: number | null;
+  pageTo: number | null;
   juz: number | null;
   type: ProgressType;
   quality: ProgressQuality;
   note: string | null;
   recordedBy: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudentTaskView {
+  id: number;
+  studentId: number;
+  type: ProgressType;
+  pageFrom: number;
+  pageTo: number;
+  dueDate: string;
+  note: string | null;
+  completed: boolean;
+  assignedBy: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -103,9 +120,24 @@ export interface ProgressInputPayload {
   surah: number;
   ayahFrom: number;
   ayahTo: number;
+  pageFrom?: number | null;
+  pageTo?: number | null;
   juz?: number | null;
   type: ProgressType;
   quality: ProgressQuality;
+  note?: string | null;
+}
+
+export interface StudentEditPayload {
+  fullName: string;
+  memorizedJuz: number;
+}
+
+export interface TaskInputPayload {
+  type: ProgressType;
+  pageFrom: number;
+  pageTo: number;
+  dueDate: string;
   note?: string | null;
 }
 

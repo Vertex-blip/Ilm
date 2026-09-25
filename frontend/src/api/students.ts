@@ -1,5 +1,5 @@
 import { request } from './client';
-import type { StudentView, GroupChangePayload } from '../types/api';
+import type { StudentView, GroupChangePayload, StudentEditPayload } from '../types/api';
 
 export const studentApi = {
   getOwnProfile: async (): Promise<StudentView> => {
@@ -34,5 +34,16 @@ export const studentApi = {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
+  },
+
+  editStudent: async (id: number, payload: StudentEditPayload): Promise<StudentView> => {
+    return request<StudentView>(`/api/students/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteStudent: async (id: number): Promise<void> => {
+    return request<void>(`/api/students/${id}`, { method: 'DELETE' });
   },
 };

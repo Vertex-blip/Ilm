@@ -16,16 +16,19 @@ class LearningService {
     private final LessonRepository lessons;
     private final ProgressRepository progress;
     private final NoteRepository notes;
+    private final TaskRepository tasks;
     private final AuditService audit;
 
     LearningService(AuthService auth, StudentService students, UserRepository users,
-                    LessonRepository lessons, ProgressRepository progress, NoteRepository notes, AuditService audit) {
+                    LessonRepository lessons, ProgressRepository progress, NoteRepository notes,
+                    TaskRepository tasks, AuditService audit) {
         this.auth = auth;
         this.students = students;
         this.users = users;
         this.lessons = lessons;
         this.progress = progress;
         this.notes = notes;
+        this.tasks = tasks;
         this.audit = audit;
     }
 
@@ -83,8 +86,12 @@ class LearningService {
         User actor = auth.current();
         requireActiveStudent(studentId);
         validateProgress(input);
-        QuranProgress entry = new QuranProgress();
-        entry.studentId = studentId;
+        QuranProgress entry = progress.findFirstByStudentIdAndDateAndTypeOrderByIdDesc(
+                studentId, input.date(), input.type()).orElseGet(() -> {
+                    QuranProgress created = new QuranProgress();
+                    created.studentId = studentId;
+                    return created;
+                });
         copyProgress(input, entry);
         entry.recordedBy = actor.id;
         progress.save(entry);
@@ -125,6 +132,39 @@ class LearningService {
         return noteView(note);
     }
 
+    @Transactional(readOnly = true)
+    List<ApiDtos.TaskView> ownTasks() {
+        User student = ownStudent();
+        return tasks.findByStudentIdOrderByDueDateDescIdDesc(student.id).stream()
+                .map(LearningService::taskView).toList();
+    }
+
+    @Transactional(readOnly = true)
+    List<ApiDtos.TaskView> studentTasks(Long studentId) {
+        students.authorize(studentId);
+        return tasks.findByStudentIdOrderByDueDateDescIdDesc(studentId).stream()
+                .map(LearningService::taskView).toList();
+    }
+
+    @Transactional
+    ApiDtos.TaskView createTask(Long studentId, ApiDtos.TaskInput input) {
+        User actor = auth.current();
+        requireActiveStudent(studentId);
+        if (input.pageFrom() > input.pageTo()) throw ApiFailure.invalid("Invalid page range");
+        StudentTask task = new StudentTask();
+        task.studentId = studentId;
+        task.type = input.type();
+        task.pageFrom = input.pageFrom();
+        task.pageTo = input.pageTo();
+        task.dueDate = input.dueDate();
+        task.note = input.note();
+        task.assignedBy = actor.id;
+        task.completed = false;
+        tasks.save(task);
+        audit.record(actor.id, "STUDENT_TASK_CREATED", "STUDENT_TASK", task.id);
+        return taskView(task);
+    }
+
     private User ownStudent() {
         User user = auth.current();
         if (user.role != Role.STUDENT || user.status != AccountStatus.ACTIVE) throw ApiFailure.forbidden();
@@ -148,6 +188,10 @@ class LearningService {
         if (input.ayahFrom() > input.ayahTo() || input.ayahTo() > 286) {
             throw ApiFailure.invalid("Invalid ayah range");
         }
+        if ((input.pageFrom() == null) != (input.pageTo() == null) ||
+                (input.pageFrom() != null && input.pageFrom() > input.pageTo())) {
+            throw ApiFailure.invalid("Invalid page range");
+        }
     }
 
     private static void copyProgress(ApiDtos.ProgressInput input, QuranProgress entry) {
@@ -155,6 +199,8 @@ class LearningService {
         entry.surah = input.surah();
         entry.ayahFrom = input.ayahFrom();
         entry.ayahTo = input.ayahTo();
+        entry.pageFrom = input.pageFrom();
+        entry.pageTo = input.pageTo();
         entry.juz = input.juz();
         entry.type = input.type();
         entry.quality = input.quality();
@@ -168,11 +214,18 @@ class LearningService {
 
     private static ApiDtos.ProgressView progressView(QuranProgress entry) {
         return new ApiDtos.ProgressView(entry.id, entry.studentId, entry.date, entry.surah,
-                entry.ayahFrom, entry.ayahTo, entry.juz, entry.type, entry.quality, entry.note,
+                entry.ayahFrom, entry.ayahTo, entry.pageFrom, entry.pageTo, entry.juz,
+                entry.type, entry.quality, entry.note,
                 entry.recordedBy, entry.createdAt, entry.updatedAt);
     }
 
     private static ApiDtos.NoteView noteView(TeacherNote note) {
         return new ApiDtos.NoteView(note.id, note.studentId, note.authorId, note.text, note.createdAt);
+    }
+
+    private static ApiDtos.TaskView taskView(StudentTask task) {
+        return new ApiDtos.TaskView(task.id, task.studentId, task.type, task.pageFrom, task.pageTo,
+                task.dueDate, task.note, task.completed, task.assignedBy,
+                task.createdAt, task.updatedAt);
     }
 }

@@ -8,6 +8,8 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { AddProgressModal } from '../../components/forms/AddProgressModal';
 import { AddNoteModal } from '../../components/forms/AddNoteModal';
 import { ChangeGroupModal } from '../../components/forms/ChangeGroupModal';
+import { EditStudentModal } from '../../components/forms/EditStudentModal';
+import { AssignTaskModal } from '../../components/forms/AssignTaskModal';
 import { studentApi } from '../../api/students';
 import { learningApi } from '../../api/learning';
 import { formatSurahName } from '../../data/surahs';
@@ -16,6 +18,7 @@ import type {
   LessonView,
   ProgressView,
   NoteView,
+  StudentTaskView,
 } from '../../types/api';
 import {
   IconEdit,
@@ -42,6 +45,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
   const [lessons, setLessons] = useState<LessonView[]>([]);
   const [quranProgress, setQuranProgress] = useState<ProgressView[]>([]);
   const [notes, setNotes] = useState<NoteView[]>([]);
+  const [tasks, setTasks] = useState<StudentTaskView[]>([]);
   const [activeTab, setActiveTab] = useState<'general' | 'quran' | 'notes'>('general');
 
   const [isLoading, setIsLoading] = useState(true);
@@ -51,6 +55,8 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
   const [isAddProgressOpen, setIsAddProgressOpen] = useState(false);
   const [isAddNoteOpen, setIsAddNoteOpen] = useState(false);
   const [isChangeGroupOpen, setIsChangeGroupOpen] = useState(false);
+  const [isEditStudentOpen, setIsEditStudentOpen] = useState(false);
+  const [isAssignTaskOpen, setIsAssignTaskOpen] = useState(false);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -61,12 +67,14 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
       setStudent(studentData);
 
       // Fetch lessons and quran progress concurrently
-      const [lessonsData, progressData] = await Promise.all([
+      const [lessonsData, progressData, tasksData] = await Promise.all([
         learningApi.getStudentLessons(studentId),
         learningApi.getStudentQuranProgress(studentId),
+        learningApi.getStudentTasks(studentId),
       ]);
       setLessons(lessonsData);
       setQuranProgress(progressData);
+      setTasks(tasksData);
 
       // Only staff can fetch private teacher notes
       if (isStaff) {
@@ -252,6 +260,35 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
             </div>
           </div>
         </div>
+
+        {isStaff && (
+          <div style={{ marginBottom: '16px' }}>
+            <div className="card" style={{ padding: '14px', marginBottom: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                <strong style={{ fontSize: '14px' }}>Құран жаттау прогресі</strong>
+                <span style={{ fontSize: '13px', color: 'var(--color-primary)', fontWeight: 700 }}>
+                  {student.memorizedJuz}/30 пара
+                </span>
+              </div>
+              <div style={{ height: '8px', background: 'var(--color-surface-subtle)', borderRadius: '8px', overflow: 'hidden' }}>
+                <div style={{ width: `${(student.memorizedJuz / 30) * 100}%`, height: '100%', background: 'var(--color-primary)' }} />
+              </div>
+              <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '6px' }}>
+                Қалғаны: {30 - student.memorizedJuz} пара
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+              <button className="btn btn-secondary" onClick={() => setIsEditStudentOpen(true)}>Аты мен прогресін өзгерту</button>
+              <button className="btn btn-secondary" onClick={() => setIsChangeGroupOpen(true)}>Топты ауыстыру</button>
+              <button className="btn btn-primary" onClick={() => setIsAssignTaskOpen(true)}>Жеке тапсырма беру</button>
+              <button className="btn btn-danger" onClick={async () => {
+                if (!window.confirm(`${student.fullName} шәкіртін барлық деректерімен толық жою керек пе?`)) return;
+                try { await studentApi.deleteStudent(student.id); onBack(); }
+                catch (err) { setError(err instanceof Error ? err.message : 'Шәкірт жойылмады'); }
+              }}>Шәкіртті жою</button>
+            </div>
+          </div>
+        )}
 
         {/* Tab Navigation */}
         <div
@@ -461,6 +498,27 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
               </div>
             )}
 
+            {isStaff && (
+              <div style={{ marginBottom: '20px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+                  <h3 style={{ fontSize: '16px', margin: 0 }}>Жеке тапсырмалар</h3>
+                  <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{tasks.length} тапсырма</span>
+                </div>
+                {tasks.length === 0 ? (
+                  <div className="card" style={{ padding: '18px', textAlign: 'center', color: 'var(--color-text-muted)', fontSize: '13px' }}>Тапсырма берілмеген</div>
+                ) : tasks.map((task) => (
+                  <div key={task.id} className="card" style={{ padding: '12px 14px', marginBottom: '8px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                      <strong style={{ fontSize: '13px' }}>{task.type === 'NEW_MEMORIZATION' ? 'Жаңа жаттау' : 'Қайталау'}</strong>
+                      <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{formatDate(task.dueDate)}</span>
+                    </div>
+                    <div style={{ fontSize: '13px', marginTop: '4px' }}>{task.pageFrom}–{task.pageTo} бет · {task.pageTo - task.pageFrom + 1} бет</div>
+                    {task.note && <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '4px' }}>{task.note}</div>}
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Recent Lessons List */}
             <div>
               <div
@@ -630,7 +688,9 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                           marginBottom: '4px',
                         }}
                       >
-                        📖 {formatSurahName(entry.surah)} ({entry.ayahFrom}–{entry.ayahTo} аят)
+                        📖 {entry.pageFrom && entry.pageTo
+                          ? `${entry.pageFrom}–${entry.pageTo} бет · ${entry.pageTo - entry.pageFrom + 1} бет`
+                          : `${formatSurahName(entry.surah)} (${entry.ayahFrom}–${entry.ayahTo} аят)`}
                       </div>
 
                       <div
@@ -791,6 +851,17 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
           currentGroup={student.groupCode}
           onSuccess={loadData}
         />
+      )}
+
+      {isEditStudentOpen && (
+        <EditStudentModal isOpen={isEditStudentOpen} onClose={() => setIsEditStudentOpen(false)}
+          studentId={student.id} initialName={student.fullName}
+          initialMemorizedJuz={student.memorizedJuz} onSuccess={loadData} />
+      )}
+
+      {isAssignTaskOpen && (
+        <AssignTaskModal isOpen={isAssignTaskOpen} onClose={() => setIsAssignTaskOpen(false)}
+          studentId={student.id} onSuccess={loadData} />
       )}
     </div>
   );

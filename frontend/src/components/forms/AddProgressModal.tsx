@@ -9,6 +9,9 @@ interface AddProgressModalProps {
   onClose: () => void;
   studentId: number;
   onSuccess: () => void;
+  initialType?: ProgressType;
+  initialDate?: string;
+  entry?: import('../../types/api').ProgressView;
 }
 
 export const AddProgressModal: React.FC<AddProgressModalProps> = ({
@@ -16,15 +19,20 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
   onClose,
   studentId,
   onSuccess,
+  initialType = 'NEW_MEMORIZATION',
+  initialDate,
+  entry,
 }) => {
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [surah, setSurah] = useState<number>(1);
-  const [ayahFrom, setAyahFrom] = useState<number>(1);
-  const [ayahTo, setAyahTo] = useState<number>(7);
-  const [juz, setJuz] = useState<string>('');
-  const [type, setType] = useState<ProgressType>('NEW_MEMORIZATION');
-  const [quality, setQuality] = useState<ProgressQuality>('EXCELLENT');
-  const [note, setNote] = useState('');
+  const [date, setDate] = useState(() => entry?.date || initialDate || new Date().toISOString().split('T')[0]);
+  const [surah, setSurah] = useState<number>(entry?.surah || 1);
+  const [ayahFrom, setAyahFrom] = useState<number>(entry?.ayahFrom || 1);
+  const [ayahTo, setAyahTo] = useState<number>(entry?.ayahTo || 7);
+  const [juz, setJuz] = useState<string>(entry?.juz?.toString() || '');
+  const [pageFrom, setPageFrom] = useState<number>(entry?.pageFrom || 1);
+  const [pageTo, setPageTo] = useState<number>(entry?.pageTo || 1);
+  const [type, setType] = useState<ProgressType>(entry?.type || initialType);
+  const [quality, setQuality] = useState<ProgressQuality>(entry?.quality || 'EXCELLENT');
+  const [note, setNote] = useState(entry?.note || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,12 +59,18 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
       setError('Аят нөмірі 286-дан аспауы керек');
       return;
     }
+    if (pageFrom < 1 || pageTo > 604 || pageFrom > pageTo) {
+      setError('Бет аралығы 1–604 аралығында дұрыс көрсетілуі керек');
+      return;
+    }
 
     const payload: ProgressInputPayload = {
       date,
       surah,
       ayahFrom,
       ayahTo,
+      pageFrom,
+      pageTo,
       juz: juz ? parseInt(juz, 10) : null,
       type,
       quality,
@@ -65,7 +79,8 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
 
     setIsSubmitting(true);
     try {
-      await learningApi.createQuranProgress(studentId, payload);
+      if (entry) await learningApi.updateQuranProgress(studentId, entry.id, payload);
+      else await learningApi.createQuranProgress(studentId, payload);
       onSuccess();
       onClose();
     } catch (err: unknown) {
@@ -77,7 +92,7 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Құран прогресін жазу">
+    <Modal isOpen={isOpen} onClose={onClose} title={entry ? 'Күндік жазбаны өзгерту' : 'Күндік тапсырманы жазу'}>
       {error && (
         <div
           style={{
@@ -149,6 +164,19 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
               onChange={(e) => setAyahTo(Number(e.target.value))}
               required
             />
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div className="form-group">
+            <label className="form-label">Қай беттен</label>
+            <input type="number" className="form-input" min={1} max={604} value={pageFrom}
+              onChange={(e) => setPageFrom(Number(e.target.value))} required />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Қай бетке дейін</label>
+            <input type="number" className="form-input" min={1} max={604} value={pageTo}
+              onChange={(e) => setPageTo(Number(e.target.value))} required />
           </div>
         </div>
 

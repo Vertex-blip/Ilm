@@ -77,12 +77,6 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
       <Header showGreeting={true} />
 
       <div style={{ padding: '16px' }}>
-        {/* Inset Hadith Quote Card */}
-        <div className="quote-card">
-          <div className="quote-text">{t.hadithText}</div>
-          <div className="quote-source">{t.hadithSource}</div>
-        </div>
-
         {error && <ErrorBanner message={error} />}
 
         {/* Today's Results Section */}

@@ -201,30 +201,6 @@ h1, h2, h3, h4 {
   box-shadow: var(--shadow-sm);
 }
 
-/* Inset spiritual/hadith quote card */
-.quote-card {
-  background-color: var(--color-gold-light);
-  border: 1px solid var(--color-gold-border);
-  border-radius: var(--radius-md);
-  padding: 14px 16px;
-  margin-bottom: 18px;
-}
-
-.quote-text {
-  font-size: 13.5px;
-  font-style: italic;
-  color: #5A4E2C;
-  line-height: 1.5;
-  margin-bottom: 4px;
-}
-
-.quote-source {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-gold-dark);
-  text-align: right;
-}
-
 /* Large touch targets */
 .touch-target {
   min-height: 44px;

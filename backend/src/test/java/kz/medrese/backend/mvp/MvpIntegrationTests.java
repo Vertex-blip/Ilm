@@ -187,21 +187,17 @@ class MvpIntegrationTests {
                 .andExpect(status().isForbidden());
     }
 
-    @Test void teacherOnlySeesAssignedGroupAndNotUngroupedStudents() throws Exception {
+    @Test void activeTeacherCanManageAllGroupsAndPendingStudents() throws Exception {
         mvc.perform(get("/api/students/" + student.id).with(user(teacher.email).roles("TEACHER")))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/students/" + other.id).with(user(teacher.email).roles("TEACHER")))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk());
         mvc.perform(post("/api/students/" + pending.id + "/approve").with(user(teacher.email).roles("TEACHER"))
                 .with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"groupCode\":\"GROUP_2\"}"))
-                .andExpect(status().isForbidden());
-        mvc.perform(post("/api/students/" + pending.id + "/approve").with(user(teacher.email).roles("TEACHER"))
-                .with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"groupCode\":\"GROUP_1\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk());
         mvc.perform(get("/api/students/" + pending.id).with(user(teacher.email).roles("TEACHER")))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk());
     }
 
     @Test void adminCreatesTeacherAndAssignsGroupsButTeacherCannot() throws Exception {
@@ -281,7 +277,7 @@ class MvpIntegrationTests {
         mvc.perform(put("/api/students/" + other.id + "/lessons/" + date)
                 .with(user(teacher.email).roles("TEACHER")).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk());
         mvc.perform(put(path).with(user(teacher.email).roles("TEACHER")).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\"}"))
                 .andExpect(status().isOk());
@@ -293,7 +289,7 @@ class MvpIntegrationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("PARTIAL"));
     }
 
-    @Test void quranProgressEnforcesStudentOwnershipAndTeacherGroup() throws Exception {
+    @Test void quranProgressEnforcesStudentOwnershipAndAllowsActiveTeachers() throws Exception {
         String payload = progressBody();
         mvc.perform(post("/api/students/" + student.id + "/quran-progress")
                 .with(user(student.email).roles("STUDENT")).with(csrf())
@@ -302,14 +298,14 @@ class MvpIntegrationTests {
         mvc.perform(post("/api/students/" + other.id + "/quran-progress")
                 .with(user(teacher.email).roles("TEACHER")).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(payload))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isCreated());
         String body = mvc.perform(post("/api/students/" + student.id + "/quran-progress")
                 .with(user(teacher.email).roles("TEACHER")).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(payload))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         JsonNode created = json.readTree(body);
         mvc.perform(get("/api/students/me/quran-progress").with(user(other.email).roles("STUDENT")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         mvc.perform(put("/api/students/" + other.id + "/quran-progress/" + created.get("id").asLong())
                 .with(user(admin.email).roles("ADMIN")).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(payload))
@@ -327,11 +323,11 @@ class MvpIntegrationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.text").doesNotExist());
     }
 
-    @Test void statisticsRespectTeacherGroupsAndStudentOwnership() throws Exception {
+    @Test void statisticsShowAllStudentsToTeachersAndOwnDataToStudents() throws Exception {
         mvc.perform(get("/api/stats").with(user(teacher.email).roles("TEACHER")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalStudents").value(1))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalStudents").value(3))
                 .andExpect(jsonPath("$.studentsPerGroup.GROUP_1").value(1))
-                .andExpect(jsonPath("$.studentsPerGroup.GROUP_2").value(0));
+                .andExpect(jsonPath("$.studentsPerGroup.GROUP_2").value(1));
         mvc.perform(get("/api/stats/me").with(user(student.email).roles("STUDENT")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.progressEntries").value(0));
         mvc.perform(get("/api/stats").with(user(student.email).roles("STUDENT")))

@@ -11,15 +11,28 @@ class StudentService {
     private final ProfileRepository profiles;
     private final GroupRepository groups;
     private final TeacherGroupRepository teacherGroups;
+    private final LessonRepository lessons;
+    private final ProgressRepository progress;
+    private final NoteRepository notes;
+    private final TaskRepository tasks;
+    private final AuditRepository auditLogs;
     private final AuthService auth;
     private final AuditService audit;
 
     StudentService(UserRepository users, ProfileRepository profiles, GroupRepository groups,
-                   TeacherGroupRepository teacherGroups, AuthService auth, AuditService audit) {
+                   TeacherGroupRepository teacherGroups, LessonRepository lessons,
+                   ProgressRepository progress, NoteRepository notes, TaskRepository tasks,
+                   AuditRepository auditLogs,
+                   AuthService auth, AuditService audit) {
         this.users = users;
         this.profiles = profiles;
         this.groups = groups;
         this.teacherGroups = teacherGroups;
+        this.lessons = lessons;
+        this.progress = progress;
+        this.notes = notes;
+        this.tasks = tasks;
+        this.auditLogs = auditLogs;
         this.auth = auth;
         this.audit = audit;
     }
@@ -36,7 +49,6 @@ class StudentService {
         User actor = auth.current();
         requireStaff(actor);
         return users.findByRoleOrderByIdAsc(Role.STUDENT).stream()
-                .filter(student -> allowed(actor, profile(student.id)))
                 .map(student -> view(student, profile(student.id))).toList();
     }
 
@@ -53,14 +65,7 @@ class StudentService {
         User student = users.findById(studentId).orElseThrow(ApiFailure::missing);
         if (student.role != Role.STUDENT) throw ApiFailure.missing();
         StudentProfile profile = profile(studentId);
-        if (!allowed(actor, profile)) throw ApiFailure.forbidden();
         return profile;
-    }
-
-    private boolean allowed(User actor, StudentProfile profile) {
-        return actor.role == Role.ADMIN ||
-                (actor.role == Role.TEACHER && profile.groupId != null &&
-                        teacherGroups.existsByTeacherIdAndGroupId(actor.id, profile.groupId));
     }
 
     @Transactional
@@ -71,9 +76,7 @@ class StudentService {
         if (student.role != Role.STUDENT) throw ApiFailure.missing();
         if (student.status != AccountStatus.PENDING) throw ApiFailure.conflict("Student is not pending");
         StudentGroup group = group(input.groupCode());
-        requireGroupAccess(actor, group.id);
         StudentProfile profile = profile(studentId);
-        if (!allowed(actor, profile)) throw ApiFailure.forbidden();
         profile.groupId = group.id;
         student.status = AccountStatus.ACTIVE;
         profiles.save(profile);
@@ -90,13 +93,39 @@ class StudentService {
         User student = users.findById(studentId).orElseThrow(ApiFailure::missing);
         if (student.status == AccountStatus.PENDING) throw ApiFailure.conflict("Approve the student first");
         StudentGroup group = group(input.groupCode());
-        requireGroupAccess(actor, group.id);
         if (!group.id.equals(profile.groupId)) {
             profile.groupId = group.id;
             profiles.save(profile);
             audit.record(actor.id, "GROUP_CHANGED", "USER", studentId);
         }
         return view(student, profile);
+    }
+
+    @Transactional
+    ApiDtos.StudentView edit(Long studentId, ApiDtos.StudentEdit input) {
+        User actor = auth.current();
+        StudentProfile profile = authorize(studentId);
+        User student = users.findById(studentId).orElseThrow(ApiFailure::missing);
+        student.fullName = input.fullName().trim();
+        profile.memorizedJuz = input.memorizedJuz();
+        users.save(student);
+        profiles.save(profile);
+        audit.record(actor.id, "STUDENT_UPDATED", "USER", studentId);
+        return view(student, profile);
+    }
+
+    @Transactional
+    void delete(Long studentId) {
+        User actor = auth.current();
+        authorize(studentId);
+        tasks.deleteByStudentId(studentId);
+        notes.deleteByStudentId(studentId);
+        progress.deleteByStudentId(studentId);
+        lessons.deleteByStudentId(studentId);
+        profiles.deleteByUserId(studentId);
+        auditLogs.clearActor(studentId);
+        users.deleteById(studentId);
+        audit.record(actor.id, "STUDENT_DELETED", "USER", studentId);
     }
 
     StudentProfile profile(Long userId) {
@@ -126,6 +155,6 @@ class StudentService {
         String group = profile.groupId == null ? null : groups.findById(profile.groupId)
                 .orElseThrow(ApiFailure::missing).code;
         return new ApiDtos.StudentView(user.id, user.email, user.fullName, user.status,
-                group, profile.createdAt, profile.updatedAt);
+                group, profile.memorizedJuz, profile.createdAt, profile.updatedAt);
     }
 }

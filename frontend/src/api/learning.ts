@@ -6,6 +6,8 @@ import type {
   ProgressInputPayload,
   NoteView,
   NoteInputPayload,
+  StudentTaskView,
+  TaskInputPayload,
 } from '../types/api';
 
 export const learningApi = {
@@ -79,6 +81,24 @@ export const learningApi = {
     payload: NoteInputPayload
   ): Promise<NoteView> => {
     return request<NoteView>(`/api/students/${studentId}/notes`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getStudentTasks: async (studentId: number): Promise<StudentTaskView[]> => {
+    return request<StudentTaskView[]>(`/api/students/${studentId}/tasks`, { method: 'GET' });
+  },
+
+  getOwnTasks: async (): Promise<StudentTaskView[]> => {
+    return request<StudentTaskView[]>('/api/students/me/tasks', { method: 'GET' });
+  },
+
+  createStudentTask: async (
+    studentId: number,
+    payload: TaskInputPayload
+  ): Promise<StudentTaskView> => {
+    return request<StudentTaskView>(`/api/students/${studentId}/tasks`, {
       method: 'POST',
       body: JSON.stringify(payload),
     });

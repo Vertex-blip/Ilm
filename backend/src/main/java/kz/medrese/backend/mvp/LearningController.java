@@ -45,4 +45,13 @@ class LearningController {
             @Valid @RequestBody ApiDtos.NoteInput input) {
         return ResponseEntity.status(HttpStatus.CREATED).body(learning.createNote(id, input));
     }
+
+    @GetMapping("/me/tasks") List<ApiDtos.TaskView> ownTasks() { return learning.ownTasks(); }
+    @GetMapping("/{id}/tasks") List<ApiDtos.TaskView> tasks(@PathVariable Long id) {
+        return learning.studentTasks(id);
+    }
+    @PostMapping("/{id}/tasks") ResponseEntity<ApiDtos.TaskView> createTask(@PathVariable Long id,
+            @Valid @RequestBody ApiDtos.TaskInput input) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(learning.createTask(id, input));
+    }
 }

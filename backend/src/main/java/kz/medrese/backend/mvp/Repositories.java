@@ -4,6 +4,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 interface UserRepository extends JpaRepository<User, Long> {
     List<User> findAllByOrderByIdAsc();
@@ -22,6 +25,7 @@ interface ProfileRepository extends JpaRepository<StudentProfile, Long> {
     Optional<StudentProfile> findByUserId(Long userId);
     List<StudentProfile> findByGroupId(Long groupId);
     long countByGroupId(Long groupId);
+    void deleteByUserId(Long userId);
 }
 
 interface TeacherGroupRepository extends JpaRepository<TeacherGroup, Long> {
@@ -36,15 +40,28 @@ interface LessonRepository extends JpaRepository<DailyLesson, Long> {
     List<DailyLesson> findByStudentIdOrderByDateDesc(Long studentId);
     List<DailyLesson> findByDateBetween(LocalDate start, LocalDate end);
     List<DailyLesson> findByStudentIdAndDateBetween(Long studentId, LocalDate start, LocalDate end);
+    void deleteByStudentId(Long studentId);
 }
 
 interface ProgressRepository extends JpaRepository<QuranProgress, Long> {
     List<QuranProgress> findByStudentIdOrderByDateDescIdDesc(Long studentId);
     long countByStudentId(Long studentId);
+    void deleteByStudentId(Long studentId);
+    Optional<QuranProgress> findFirstByStudentIdAndDateAndTypeOrderByIdDesc(Long studentId, LocalDate date, ProgressType type);
 }
 
 interface NoteRepository extends JpaRepository<TeacherNote, Long> {
     List<TeacherNote> findByStudentIdOrderByCreatedAtDesc(Long studentId);
+    void deleteByStudentId(Long studentId);
 }
 
-interface AuditRepository extends JpaRepository<AuditLog, Long> { }
+interface TaskRepository extends JpaRepository<StudentTask, Long> {
+    List<StudentTask> findByStudentIdOrderByDueDateDescIdDesc(Long studentId);
+    void deleteByStudentId(Long studentId);
+}
+
+interface AuditRepository extends JpaRepository<AuditLog, Long> {
+    @Modifying
+    @Query("update AuditLog a set a.actorId = null where a.actorId = :userId")
+    void clearActor(@Param("userId") Long userId);
+}
