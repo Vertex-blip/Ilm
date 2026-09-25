@@ -6,6 +6,7 @@ import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { learningApi } from '../../api/learning';
 import type { ProgressView } from '../../types/api';
 import { formatSurahName } from '../../data/surahs';
+import { formatJournalEntry } from '../../data/quranPages';
 import { IconBook } from '../../components/common/Icons';
 
 export const StudentQuranScreen: React.FC = () => {
@@ -174,6 +175,8 @@ export const StudentQuranScreen: React.FC = () => {
                 },
               };
               const q = qualityMap[entry.quality] || qualityMap.GOOD;
+              const formatted = formatJournalEntry(entry);
+              const isHifz = entry.type === 'NEW_MEMORIZATION';
 
               return (
                 <div key={entry.id} className="card" style={{ padding: '14px 16px' }}>
@@ -205,12 +208,15 @@ export const StudentQuranScreen: React.FC = () => {
                   <div
                     style={{
                       fontSize: '15px',
-                      fontWeight: 600,
+                      fontWeight: 700,
                       color: 'var(--color-text-primary)',
                       marginBottom: '4px',
                     }}
                   >
-                    📖 {formatSurahName(entry.surah)} ({entry.ayahFrom}–{entry.ayahTo} {t.ayahUnit})
+                    {isHifz ? '📖 ' : '🔄 '}
+                    {entry.pageFrom
+                      ? `${formatted.pagesText}${formatted.countText ? ` (${formatted.countText})` : ''}`
+                      : `${formatSurahName(entry.surah)} (${entry.ayahFrom}–${entry.ayahTo} ${t.ayahUnit})`}
                   </div>
 
                   <div

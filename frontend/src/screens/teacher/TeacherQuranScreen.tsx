@@ -2,17 +2,17 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Header } from '../../components/common/Header';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
-import { AddProgressModal } from '../../components/forms/AddProgressModal';
+import { JournalEntryModal } from '../../components/forms/JournalEntryModal';
 import { studentApi } from '../../api/students';
 import { learningApi } from '../../api/learning';
+import { formatJournalEntry } from '../../data/quranPages';
 import type { ProgressType, ProgressView, StudentView } from '../../types/api';
 import { useLanguage } from '../../context/LanguageContext';
 
-interface JournalSelection { student: StudentView; type: ProgressType; entry?: ProgressView; }
+interface JournalSelection { student: StudentView; type: ProgressType; entry?: ProgressView | null; }
 
 export const TeacherQuranScreen: React.FC = () => {
   const { t, language } = useLanguage();
-  const qualityLabel = { EXCELLENT: t.qualityExcellent, GOOD: t.qualityAverage, NEEDS_WORK: t.qualityPoor } as const;
   const today = new Date().toISOString().split('T')[0];
   const [date, setDate] = useState(today);
   const [group, setGroup] = useState<'ALL' | 'GROUP_1' | 'GROUP_2'>('ALL');
@@ -31,7 +31,7 @@ export const TeacherQuranScreen: React.FC = () => {
     } catch (err) {
       setError(err instanceof Error ? err.message : t.journalLoadError);
     } finally { setLoading(false); }
-  }, [date]);
+  }, [date, t.journalLoadError]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -41,15 +41,54 @@ export const TeacherQuranScreen: React.FC = () => {
 
   const journalCell = (student: StudentView, type: ProgressType) => {
     const entry = findEntry(student.id, type);
+    const formatted = formatJournalEntry(entry);
+    const isNew = type === 'NEW_MEMORIZATION';
+
     return (
-      <button onClick={() => setSelection({ student, type, entry })}
-        className={entry ? 'btn btn-secondary' : 'btn btn-primary'}
-        style={{ width: '100%', minHeight: '52px', padding: '7px 9px', display: 'block', textAlign: 'left' }}>
-        <span style={{ display: 'block', fontSize: '11px', opacity: 0.75, marginBottom: '2px' }}>{type === 'NEW_MEMORIZATION' ? t.memorization : t.revision}</span>
-        {entry?.pageFrom && entry.pageTo ? <>
-          <strong style={{ display: 'block', fontSize: '13px' }}>{entry.pageFrom}–{entry.pageTo} {t.page}</strong>
-          <span style={{ fontSize: '11px' }}>{entry.pageTo - entry.pageFrom + 1} {t.page} · {qualityLabel[entry.quality]}</span>
-        </> : <strong style={{ fontSize: '13px' }}>{t.writeEntry}</strong>}
+      <button
+        onClick={() => setSelection({ student, type, entry: entry || null })}
+        className="btn"
+        style={{
+          width: '100%',
+          minHeight: '52px',
+          padding: '8px 10px',
+          display: 'block',
+          textAlign: 'left',
+          backgroundColor:
+            formatted.variant === 'success'
+              ? isNew ? '#f0fdf4' : '#f0f9ff'
+              : formatted.variant === 'warning'
+              ? '#fef3c7'
+              : formatted.variant === 'danger'
+              ? '#fee2e2'
+              : 'var(--color-surface)',
+          border: `1px solid ${
+            formatted.variant === 'success'
+              ? isNew ? '#bbf7d0' : '#bae6fd'
+              : formatted.variant === 'warning'
+              ? '#fde68a'
+              : formatted.variant === 'danger'
+              ? '#fca5a5'
+              : 'var(--color-border)'
+          }`,
+          borderRadius: 'var(--radius-sm)',
+        }}
+      >
+        <span style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: isNew ? '#15803d' : '#0284c7', marginBottom: '2px' }}>
+          {isNew ? 'ح ' + t.memorization : 'ت ' + t.revision}
+        </span>
+        {entry ? (
+          <>
+            <strong style={{ display: 'block', fontSize: '13px', color: 'var(--color-text-primary)' }}>
+              {formatted.pagesText}
+            </strong>
+            <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
+              {formatted.countText} · {formatted.statusText}
+            </span>
+          </>
+        ) : (
+          <strong style={{ fontSize: '13px', color: 'var(--color-text-muted)' }}>{t.writeEntry}</strong>
+        )}
       </button>
     );
   };
@@ -79,7 +118,18 @@ export const TeacherQuranScreen: React.FC = () => {
           </div>
         )}
       </div>
-      {selection && <AddProgressModal isOpen={true} onClose={() => setSelection(null)} studentId={selection.student.id} initialType={selection.type} initialDate={date} entry={selection.entry} onSuccess={load} />}
+      {selection && (
+        <JournalEntryModal
+          isOpen={true}
+          onClose={() => setSelection(null)}
+          student={selection.student}
+          date={date}
+          initialType={selection.type}
+          entry={selection.entry}
+          onSuccess={load}
+        />
+      )}
     </div>
   );
 };
+

@@ -54,6 +54,15 @@ export const learningApi = {
     });
   },
 
+  getQuranJournalRange: async (startDate: string, endDate: string): Promise<ProgressView[]> => {
+    return request<ProgressView[]>(
+      `/api/students/quran-journal?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
+      {
+        method: 'GET',
+      }
+    );
+  },
+
   createQuranProgress: async (
     studentId: number,
     payload: ProgressInputPayload
@@ -72,6 +81,12 @@ export const learningApi = {
     return request<ProgressView>(`/api/students/${studentId}/quran-progress/${progressId}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
+    });
+  },
+
+  deleteQuranProgress: async (studentId: number, progressId: number): Promise<void> => {
+    return request<void>(`/api/students/${studentId}/quran-progress/${progressId}`, {
+      method: 'DELETE',
     });
   },
 

@@ -50,6 +50,7 @@ interface ProgressRepository extends JpaRepository<QuranProgress, Long> {
     void deleteByStudentId(Long studentId);
     Optional<QuranProgress> findFirstByStudentIdAndDateAndTypeOrderByIdDesc(Long studentId, LocalDate date, ProgressType type);
     List<QuranProgress> findByDateOrderByStudentIdAscIdAsc(LocalDate date);
+    List<QuranProgress> findByDateBetweenOrderByStudentIdAscDateAscIdAsc(LocalDate start, LocalDate end);
 }
 
 interface NoteRepository extends JpaRepository<TeacherNote, Long> {

@@ -89,6 +89,16 @@ class LearningService {
                 .map(LearningService::progressView).toList();
     }
 
+    @Transactional(readOnly = true)
+    List<ApiDtos.ProgressView> journalRange(LocalDate start, LocalDate end) {
+        StudentService.requireStaff(auth.current());
+        if (start == null || end == null || start.isAfter(end)) {
+            throw ApiFailure.invalid("Invalid date range");
+        }
+        return progress.findByDateBetweenOrderByStudentIdAscDateAscIdAsc(start, end).stream()
+                .map(LearningService::progressView).toList();
+    }
+
     @Transactional
     ApiDtos.ProgressView createProgress(Long studentId, ApiDtos.ProgressInput input) {
         User actor = auth.current();
@@ -119,6 +129,16 @@ class LearningService {
         progress.save(entry);
         audit.record(actor.id, "QURAN_PROGRESS_UPDATED", "QURAN_PROGRESS", entry.id);
         return progressView(entry);
+    }
+
+    @Transactional
+    void deleteProgress(Long studentId, Long progressId) {
+        User actor = auth.current();
+        requireActiveStudent(studentId);
+        QuranProgress entry = progress.findById(progressId).orElseThrow(ApiFailure::missing);
+        if (!entry.studentId.equals(studentId)) throw ApiFailure.missing();
+        progress.delete(entry);
+        audit.record(actor.id, "QURAN_PROGRESS_DELETED", "QURAN_PROGRESS", progressId);
     }
 
     @Transactional(readOnly = true)

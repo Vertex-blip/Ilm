@@ -5,14 +5,14 @@ import { Header } from '../../components/common/Header';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { StatusBadge } from '../../components/common/StatusBadge';
-import { AddProgressModal } from '../../components/forms/AddProgressModal';
+import { JournalEntryModal } from '../../components/forms/JournalEntryModal';
 import { AddNoteModal } from '../../components/forms/AddNoteModal';
 import { ChangeGroupModal } from '../../components/forms/ChangeGroupModal';
 import { EditStudentModal } from '../../components/forms/EditStudentModal';
 import { AssignTaskModal } from '../../components/forms/AssignTaskModal';
 import { studentApi } from '../../api/students';
 import { learningApi } from '../../api/learning';
-import { formatSurahName } from '../../data/surahs';
+import { formatJournalEntry } from '../../data/quranPages';
 import type {
   StudentView,
   LessonView,
@@ -53,6 +53,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
 
   // Modals
   const [isAddProgressOpen, setIsAddProgressOpen] = useState(false);
+  const [selectedProgressEntry, setSelectedProgressEntry] = useState<ProgressView | null>(null);
   const [isAddNoteOpen, setIsAddNoteOpen] = useState(false);
   const [isChangeGroupOpen, setIsChangeGroupOpen] = useState(false);
   const [isEditStudentOpen, setIsEditStudentOpen] = useState(false);
@@ -629,31 +630,19 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {quranProgress.map((entry) => {
-                  const qualityMap: Record<string, { label: string; bg: string; color: string }> = {
-                    EXCELLENT: {
-                      label: t.qualityExcellent,
-                      bg: 'var(--color-status-completed-bg)',
-                      color: 'var(--color-status-completed)',
-                    },
-                    GOOD: {
-                      label: t.qualityGood,
-                      bg: 'var(--color-primary-light)',
-                      color: 'var(--color-primary)',
-                    },
-                    NEEDS_WORK: {
-                      label: t.qualityNeedsWork,
-                      bg: 'var(--color-status-partial-bg)',
-                      color: 'var(--color-status-partial)',
-                    },
-                  };
-
-                  const q = qualityMap[entry.quality] || qualityMap.GOOD;
+                  const formatted = formatJournalEntry(entry);
+                  const isHifz = entry.type === 'NEW_MEMORIZATION';
 
                   return (
                     <div
                       key={entry.id}
                       className="card"
-                      style={{ padding: '14px 16px' }}
+                      onClick={() => {
+                        setSelectedProgressEntry(entry);
+                        setIsAddProgressOpen(true);
+                      }}
+                      style={{ padding: '14px 16px', cursor: 'pointer', transition: 'border-color 0.2s' }}
+                      title="Өзгерту немесе өшіру үшін басыңыз"
                     >
                       <div
                         style={{
@@ -672,25 +661,39 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                             fontWeight: 600,
                             padding: '2px 8px',
                             borderRadius: 'var(--radius-sm)',
-                            backgroundColor: q.bg,
-                            color: q.color,
+                            backgroundColor:
+                              formatted.variant === 'success'
+                                ? 'var(--color-status-completed-bg)'
+                                : formatted.variant === 'warning'
+                                ? 'var(--color-status-partial-bg)'
+                                : 'var(--color-status-absent-bg)',
+                            color:
+                              formatted.variant === 'success'
+                                ? 'var(--color-status-completed)'
+                                : formatted.variant === 'warning'
+                                ? 'var(--color-status-partial)'
+                                : 'var(--color-status-absent)',
                           }}
                         >
-                          {q.label}
+                          {formatted.statusText}
                         </span>
                       </div>
 
                       <div
                         style={{
                           fontSize: '15px',
-                          fontWeight: 600,
+                          fontWeight: 700,
                           color: 'var(--color-text-primary)',
                           marginBottom: '4px',
                         }}
                       >
-                        📖 {entry.pageFrom && entry.pageTo
-                          ? `${entry.pageFrom}–${entry.pageTo} ${t.page} · ${entry.pageTo - entry.pageFrom + 1} ${t.page}`
-                          : `${formatSurahName(entry.surah)} (${entry.ayahFrom}–${entry.ayahTo} ${t.ayahUnit})`}
+                        {isHifz ? '📖 ' : '🔄 '}
+                        {formatted.pagesText}
+                        {formatted.countText && (
+                          <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--color-text-secondary)', marginLeft: '6px' }}>
+                            ({formatted.countText})
+                          </span>
+                        )}
                       </div>
 
                       <div
@@ -706,11 +709,13 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                           style={{
                             padding: '1px 6px',
                             borderRadius: 'var(--radius-sm)',
-                            backgroundColor: 'var(--color-surface-subtle)',
-                            border: '1px solid var(--color-border)',
+                            backgroundColor: isHifz ? '#f0fdf4' : '#f0f9ff',
+                            color: isHifz ? '#15803d' : '#0284c7',
+                            fontWeight: 600,
+                            border: `1px solid ${isHifz ? '#bbf7d0' : '#bae6fd'}`,
                           }}
                         >
-                          {entry.type === 'NEW_MEMORIZATION' ? t.newMemorization : t.revision}
+                          {isHifz ? 'ح ' + t.newMemorization : 'ت ' + t.revision}
                         </span>
                         {entry.juz && <span>{entry.juz}-{t.paraUnit}</span>}
                       </div>
@@ -822,11 +827,17 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
       </div>
 
       {/* Modals */}
-      {isAddProgressOpen && (
-        <AddProgressModal
+      {isAddProgressOpen && student && (
+        <JournalEntryModal
           isOpen={isAddProgressOpen}
-          onClose={() => setIsAddProgressOpen(false)}
-          studentId={student.id}
+          onClose={() => {
+            setIsAddProgressOpen(false);
+            setSelectedProgressEntry(null);
+          }}
+          student={student}
+          date={selectedProgressEntry ? selectedProgressEntry.date : new Date().toISOString().split('T')[0]}
+          initialType={selectedProgressEntry ? selectedProgressEntry.type : 'NEW_MEMORIZATION'}
+          entry={selectedProgressEntry}
           onSuccess={loadData}
         />
       )}

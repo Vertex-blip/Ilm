@@ -1,18 +1,52 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
 import { Header } from '../../components/common/Header';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { LessonMarker } from '../../components/forms/LessonMarker';
+import { JournalEntryModal } from '../../components/forms/JournalEntryModal';
+import { WeeklyJournalTable } from '../../components/common/WeeklyJournalTable';
 import { studentApi } from '../../api/students';
 import { learningApi } from '../../api/learning';
-import type { StudentView, LessonStatus } from '../../types/api';
-import { IconCalendar, IconCheck } from '../../components/common/Icons';
+import { formatJournalEntry } from '../../data/quranPages';
+import type { StudentView, LessonStatus, ProgressView, ProgressType } from '../../types/api';
+import {
+  IconCalendar,
+  IconCheck,
+  IconChevronLeft,
+  IconChevronRight,
+  IconEdit,
+} from '../../components/common/Icons';
 
 interface GroupScreenProps {
   groupCode: 'GROUP_1' | 'GROUP_2';
   onBack: () => void;
   onSelectStudent: (studentId: number) => void;
+}
+
+interface ModalState {
+  student: StudentView;
+  date: string;
+  type: ProgressType;
+  entry?: ProgressView | null;
+}
+
+// Compute 6-day week range (Monday to Saturday) for a given date
+function getWeekDates(centerDateStr: string): string[] {
+  const d = new Date(`${centerDateStr}T00:00:00Z`);
+  const day = d.getUTCDay(); // Sunday = 0, Monday = 1, ..., Saturday = 6
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  const monday = new Date(d);
+  monday.setUTCDate(d.getUTCDate() + diffToMonday);
+
+  const dates: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const curr = new Date(monday);
+    curr.setUTCDate(monday.getUTCDate() + i);
+    dates.push(curr.toISOString().split('T')[0]);
+  }
+  return dates;
 }
 
 export const GroupScreen: React.FC<GroupScreenProps> = ({
@@ -21,31 +55,52 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
   onSelectStudent,
 }) => {
   const { language, t } = useLanguage();
+  const { user } = useAuth();
 
-  // Date selection in YYYY-MM-DD
-  const [selectedDate, setSelectedDate] = useState<string>(() => {
-    return new Date().toISOString().split('T')[0];
-  });
+  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
 
+  // View Mode: Daily ("Күнделік") or Weekly Table ("Апталық кесте")
+  const [viewMode, setViewMode] = useState<'daily' | 'weekly'>('daily');
+
+  // Selected date for daily view
+  const [selectedDate, setSelectedDate] = useState<string>(todayStr);
+
+  // Week range for weekly table
+  const [currentWeekMonday, setCurrentWeekMonday] = useState<string>(() => getWeekDates(todayStr)[0]);
+
+  // Data states
   const [students, setStudents] = useState<StudentView[]>([]);
-  // Map of studentId -> LessonStatus for the selected date
   const [lessonStatuses, setLessonStatuses] = useState<Record<number, LessonStatus>>({});
+  // Day's progress entries for daily view
+  const [dayEntries, setDayEntries] = useState<ProgressView[]>([]);
+  // Week's progress entries for weekly view
+  const [weekEntries, setWeekEntries] = useState<ProgressView[]>([]);
+
+  // UI states
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterMode, setFilterMode] = useState<'all' | 'submitted' | 'unsubmitted'>('all');
 
-  // Fetch students of this group
-  const loadGroupData = useCallback(async () => {
+  // Modal state
+  const [modalState, setModalState] = useState<ModalState | null>(null);
+
+  // Compute 6 week dates for weekly table
+  const weekDates = useMemo(() => getWeekDates(currentWeekMonday), [currentWeekMonday]);
+
+  // Load students and daily progress
+  const loadDailyData = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
+      // 1. Load active students of this group
       const allStudents = await studentApi.getStudentsList();
       const filtered = allStudents.filter(
         (s) => s.groupCode === groupCode && s.status === 'ACTIVE'
       );
       setStudents(filtered);
 
-      // Load existing lesson marks for these students for selectedDate
+      // 2. Load daily lessons for attendance
       const statusMap: Record<number, LessonStatus> = {};
       await Promise.all(
         filtered.map(async (student) => {
@@ -56,48 +111,106 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
               statusMap[student.id] = found.status;
             }
           } catch {
-            // Ignore individual fetch errors
+            // Ignore individual lesson fetch errors
           }
         })
       );
       setLessonStatuses(statusMap);
+
+      // 3. Load Quran progress entries for selected date
+      try {
+        const progressList = await learningApi.getQuranJournal(selectedDate);
+        setDayEntries(progressList);
+      } catch {
+        // Non-critical if no journal yet
+        setDayEntries([]);
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : t.groupLoadError;
       setError(msg);
     } finally {
       setIsLoading(false);
     }
-  }, [groupCode, selectedDate]);
+  }, [groupCode, selectedDate, t.groupLoadError]);
+
+  // Load weekly journal entries
+  const loadWeeklyData = useCallback(async () => {
+    if (viewMode !== 'weekly') return;
+    try {
+      const startDate = weekDates[0];
+      const endDate = weekDates[5];
+      const res = await learningApi.getQuranJournalRange(startDate, endDate);
+      setWeekEntries(res);
+    } catch {
+      // Fallback: fetch individual dates if range fails
+      try {
+        const promises = weekDates.map((d) => learningApi.getQuranJournal(d).catch(() => []));
+        const results = await Promise.all(promises);
+        setWeekEntries(results.flat());
+      } catch {
+        setWeekEntries([]);
+      }
+    }
+  }, [viewMode, weekDates]);
 
   useEffect(() => {
-    loadGroupData();
-  }, [loadGroupData]);
+    loadDailyData();
+  }, [loadDailyData]);
 
-  // Fast 1-tap status change
+  useEffect(() => {
+    if (viewMode === 'weekly') {
+      loadWeeklyData();
+    }
+  }, [viewMode, loadWeeklyData]);
+
+  // 1-tap attendance change
   const handleStatusChange = async (studentId: number, status: LessonStatus) => {
-    // Optimistic update
     const previous = lessonStatuses[studentId];
     setLessonStatuses((prev) => ({ ...prev, [studentId]: status }));
 
     try {
       await learningApi.saveLesson(studentId, selectedDate, { status });
     } catch (err: unknown) {
-      // Revert optimistic update on failure
       setLessonStatuses((prev) => {
         const next = { ...prev };
-        if (previous) {
-          next[studentId] = previous;
-        } else {
-          delete next[studentId];
-        }
+        if (previous) next[studentId] = previous;
+        else delete next[studentId];
         return next;
       });
-      const msg = err instanceof Error ? err.message : t.lessonSaveError;
-      setError(msg);
+      setError(err instanceof Error ? err.message : t.lessonSaveError);
     }
   };
 
-  // Convenience: Mark all remaining as COMPLETED
+  // Quick 1-tap "Тапсырмады (-)" marking
+  const handleQuickMarkUnsubmitted = async (student: StudentView, type: ProgressType) => {
+    try {
+      const existing = dayEntries.find((e) => e.studentId === student.id && e.type === type);
+      const payload = {
+        date: selectedDate,
+        type,
+        surah: 1,
+        ayahFrom: 1,
+        ayahTo: 7,
+        pageFrom: null,
+        pageTo: null,
+        juz: null,
+        quality: 'NEEDS_WORK' as const,
+        note: '-',
+      };
+
+      if (existing) {
+        await learningApi.updateQuranProgress(student.id, existing.id, payload);
+      } else {
+        await learningApi.createQuranProgress(student.id, payload);
+      }
+      loadDailyData();
+      if (viewMode === 'weekly') loadWeeklyData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Тапсырма белгіленбеді');
+    }
+  };
+
+  // Mark all attended
   const handleMarkAllCompleted = async () => {
     const promises = students.map(async (student) => {
       if (lessonStatuses[student.id] !== 'COMPLETED') {
@@ -109,230 +222,823 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
     try {
       await Promise.all(promises);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : t.batchSaveError;
-      setError(msg);
+      setError(err instanceof Error ? err.message : t.batchSaveError);
     }
   };
 
-  // Format date for display
-  const dateObj = new Date(selectedDate);
+  // Date jump helpers
+  const handlePrevDay = () => {
+    const d = new Date(`${selectedDate}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 1);
+    setSelectedDate(d.toISOString().split('T')[0]);
+  };
+
+  const handleNextDay = () => {
+    const d = new Date(`${selectedDate}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 1);
+    setSelectedDate(d.toISOString().split('T')[0]);
+  };
+
+  const handlePrevWeek = () => {
+    const d = new Date(`${currentWeekMonday}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 7);
+    setCurrentWeekMonday(d.toISOString().split('T')[0]);
+  };
+
+  const handleNextWeek = () => {
+    const d = new Date(`${currentWeekMonday}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 7);
+    setCurrentWeekMonday(d.toISOString().split('T')[0]);
+  };
+
+  const handleCurrentWeek = () => {
+    setCurrentWeekMonday(getWeekDates(todayStr)[0]);
+  };
+
+  // Format date display
+  const dateObj = new Date(`${selectedDate}T00:00:00Z`);
   const formattedDate = new Intl.DateTimeFormat(language === 'kk' ? 'kk-KZ' : 'ru-RU', {
+    weekday: 'short',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   }).format(dateObj);
 
-  // Filter students by search
-  const visibleStudents = students.filter((s) =>
-    s.fullName.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Group stats calculation for the selected date
+  const stats = useMemo(() => {
+    let hifzCount = 0;
+    let hifzPages = 0;
+    let tikrarCount = 0;
+    let tikrarPages = 0;
+    let attendedCount = 0;
+
+    students.forEach((s) => {
+      if (lessonStatuses[s.id] === 'COMPLETED' || lessonStatuses[s.id] === 'PARTIAL') {
+        attendedCount++;
+      }
+      const hifz = dayEntries.find((e) => e.studentId === s.id && e.type === 'NEW_MEMORIZATION');
+      if (hifz) {
+        const fmt = formatJournalEntry(hifz);
+        if (fmt.variant === 'success') {
+          hifzCount++;
+          hifzPages += fmt.pageCount;
+        }
+      }
+      const tikrar = dayEntries.find((e) => e.studentId === s.id && e.type === 'REVISION');
+      if (tikrar) {
+        const fmt = formatJournalEntry(tikrar);
+        if (fmt.variant === 'success') {
+          tikrarCount++;
+          tikrarPages += fmt.pageCount;
+        }
+      }
+    });
+
+    return {
+      hifzCount,
+      hifzPages,
+      tikrarCount,
+      tikrarPages,
+      attendedCount,
+    };
+  }, [students, dayEntries, lessonStatuses]);
+
+  // Filter students by search and submission filter
+  const visibleStudents = useMemo(() => {
+    return students.filter((s) => {
+      const matchSearch = s.fullName.toLowerCase().includes(searchQuery.toLowerCase());
+      if (!matchSearch) return false;
+
+      if (filterMode === 'all') return true;
+
+      const hasHifz = dayEntries.some((e) => e.studentId === s.id && e.type === 'NEW_MEMORIZATION');
+      const hasTikrar = dayEntries.some((e) => e.studentId === s.id && e.type === 'REVISION');
+      const hasSubmitted = hasHifz || hasTikrar;
+
+      if (filterMode === 'submitted') return hasSubmitted;
+      if (filterMode === 'unsubmitted') return !hasSubmitted;
+      return true;
+    });
+  }, [students, searchQuery, filterMode, dayEntries]);
 
   return (
-    <div style={{ paddingBottom: '32px' }}>
+    <div style={{ paddingBottom: '40px' }}>
       <Header
         title={groupCode}
-        subtitle={`${students.length} ${t.studentCount}`}
+        subtitle={`${students.length} ${t.studentCount} · Тапсырма журналы`}
         onBack={onBack}
       />
 
       <div style={{ padding: '16px' }}>
-        {/* Date Selector bar */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '10px 14px',
-            backgroundColor: 'var(--color-surface)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-md)',
-            marginBottom: '14px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <IconCalendar size={18} color="var(--color-primary)" />
-            <span style={{ fontSize: '14px', fontWeight: 600 }}>{formattedDate}</span>
-          </div>
-
-          <input
-            type="date"
-            value={selectedDate}
-            max={new Date().toISOString().split('T')[0]}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            style={{
-              border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '4px 8px',
-              fontSize: '13px',
-              backgroundColor: 'var(--color-surface-subtle)',
-              color: 'var(--color-text-primary)',
-              cursor: 'pointer',
-            }}
-          />
-        </div>
-
         {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
-        {/* Quick batch action */}
-        {students.length > 0 && !isLoading && (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '14px',
-            }}
-          >
-            <input
-              type="text"
-              placeholder={t.searchStudentShort}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{
-                padding: '8px 12px',
-                fontSize: '13.5px',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-md)',
-                backgroundColor: 'var(--color-surface)',
-                width: '60%',
-              }}
-            />
-            <button
-              onClick={handleMarkAllCompleted}
-              className="btn btn-secondary"
-              style={{
-                minHeight: '36px',
-                padding: '6px 10px',
-                fontSize: '12px',
-                borderRadius: 'var(--radius-sm)',
-                gap: '4px',
-              }}
-              title={t.markAllCompleted}
-            >
-              <IconCheck size={14} color="var(--color-status-completed)" />
-              <span>{t.allAttended}</span>
-            </button>
-          </div>
-        )}
-
-        {/* Students Table / List Header */}
+        {/* View Mode Toggle: [ 📋 Күндік жазба ] [ 📑 Апталық кесте ] */}
         <div
+          className="no-print"
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '8px 12px',
-            fontSize: '12.5px',
-            fontWeight: 600,
-            color: 'var(--color-text-muted)',
-            borderBottom: '1px solid var(--color-border)',
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            backgroundColor: 'var(--color-surface-subtle)',
+            borderRadius: 'var(--radius-md)',
+            padding: '4px',
+            marginBottom: '14px',
+            border: '1px solid var(--color-border)',
           }}
         >
-          <span>{t.studentLabel}</span>
-          <span>{t.todayLessonLabel}</span>
-        </div>
-
-        {/* Loading / List Content */}
-        {isLoading ? (
-          <LoadingSpinner message={t.groupStudentsLoadingMsg} />
-        ) : visibleStudents.length === 0 ? (
-          <div
+          <button
+            onClick={() => setViewMode('daily')}
             style={{
-              textAlign: 'center',
-              padding: '36px 16px',
-              color: 'var(--color-text-muted)',
+              padding: '8px 12px',
+              fontSize: '13.5px',
+              fontWeight: 600,
+              borderRadius: 'var(--radius-sm)',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              backgroundColor: viewMode === 'daily' ? 'var(--color-surface)' : 'transparent',
+              color: viewMode === 'daily' ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+              boxShadow: viewMode === 'daily' ? 'var(--shadow-sm)' : 'none',
+              transition: 'all 0.2s',
             }}
           >
-            {students.length === 0
-              ? t.groupNoActiveStudents
-              : t.groupNoMatchingStudents}
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px' }}>
-            {visibleStudents.map((student) => {
-              const initials = student.fullName
-                .split(' ')
-                .map((n) => n[0])
-                .slice(0, 2)
-                .join('')
-                .toUpperCase();
+            <span>📋 Күндік жазба</span>
+          </button>
+          <button
+            onClick={() => setViewMode('weekly')}
+            style={{
+              padding: '8px 12px',
+              fontSize: '13.5px',
+              fontWeight: 600,
+              borderRadius: 'var(--radius-sm)',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              backgroundColor: viewMode === 'weekly' ? 'var(--color-surface)' : 'transparent',
+              color: viewMode === 'weekly' ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+              boxShadow: viewMode === 'weekly' ? 'var(--shadow-sm)' : 'none',
+              transition: 'all 0.2s',
+            }}
+          >
+            <span>📑 Апталық кесте (Журнал)</span>
+          </button>
+        </div>
 
-              const currentStatus = lessonStatuses[student.id];
+        {/* -------------------- VIEW 1: DAILY VIEW -------------------- */}
+        {viewMode === 'daily' && (
+          <>
+            {/* Date Selector Navigation Bar */}
+            <div
+              className="no-print"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '10px 14px',
+                backgroundColor: 'var(--color-surface)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-md)',
+                marginBottom: '14px',
+                gap: '8px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <button
+                  onClick={handlePrevDay}
+                  className="btn btn-secondary"
+                  style={{ minHeight: '32px', padding: '4px 8px' }}
+                  title="Алдыңғы күн"
+                >
+                  <IconChevronLeft size={16} />
+                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <IconCalendar size={18} color="var(--color-primary)" />
+                  <span style={{ fontSize: '14px', fontWeight: 700, textTransform: 'capitalize' }}>
+                    {formattedDate}
+                  </span>
+                </div>
+                <button
+                  onClick={handleNextDay}
+                  className="btn btn-secondary"
+                  style={{ minHeight: '32px', padding: '4px 8px' }}
+                  title="Келесі күн"
+                >
+                  <IconChevronRight size={16} />
+                </button>
+              </div>
 
-              return (
-                <div
-                  key={student.id}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                {selectedDate !== todayStr && (
+                  <button
+                    onClick={() => setSelectedDate(todayStr)}
+                    className="btn btn-secondary"
+                    style={{ minHeight: '30px', padding: '4px 8px', fontSize: '12px' }}
+                  >
+                    Бүгін
+                  </button>
+                )}
+                <input
+                  type="date"
+                  value={selectedDate}
+                  max={new Date().toISOString().split('T')[0]}
+                  onChange={(e) => setSelectedDate(e.target.value)}
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '10px 12px',
-                    backgroundColor: 'var(--color-surface)',
                     border: '1px solid var(--color-border)',
+                    borderRadius: 'var(--radius-sm)',
+                    padding: '4px 8px',
+                    fontSize: '12.5px',
+                    backgroundColor: 'var(--color-surface-subtle)',
+                    color: 'var(--color-text-primary)',
+                    cursor: 'pointer',
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Daily Summary Statistics Chips */}
+            {students.length > 0 && (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, 1fr)',
+                  gap: '8px',
+                  marginBottom: '14px',
+                }}
+              >
+                {/* Hifz Summary */}
+                <div
+                  style={{
+                    padding: '8px 10px',
                     borderRadius: 'var(--radius-md)',
-                    boxShadow: 'var(--shadow-sm)',
+                    backgroundColor: '#f0fdf4',
+                    border: '1px solid #bbf7d0',
                   }}
                 >
-                  {/* Left: Initials + Name (Clickable to open profile) */}
-                  <div
-                    onClick={() => onSelectStudent(student.id)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '10px',
-                      cursor: 'pointer',
-                      flex: 1,
-                      minWidth: 0,
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: '36px',
-                        height: '36px',
-                        borderRadius: '50%',
-                        backgroundColor: 'var(--color-surface-subtle)',
-                        border: '1px solid var(--color-border)',
-                        color: 'var(--color-text-secondary)',
-                        fontSize: '13px',
-                        fontWeight: 700,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {initials}
-                    </div>
-
-                    <div style={{ overflow: 'hidden' }}>
-                      <div
-                        style={{
-                          fontSize: '14.5px',
-                          fontWeight: 600,
-                          color: 'var(--color-text-primary)',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {student.fullName}
-                      </div>
-                    </div>
+                  <div style={{ fontSize: '11px', fontWeight: 600, color: '#15803d' }}>
+                    ح Жаттау
                   </div>
-
-                  {/* Right: Fast 1-tap Lesson Marker */}
-                  <div style={{ flexShrink: 0, marginLeft: '8px' }}>
-                    <LessonMarker
-                      currentStatus={currentStatus}
-                      onSelectStatus={(status) => handleStatusChange(student.id, status)}
-                    />
+                  <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#166534', marginTop: '2px' }}>
+                    {stats.hifzCount} / {students.length}
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#16a34a' }}>
+                    {stats.hifzPages} бет тапсырылды
                   </div>
                 </div>
-              );
-            })}
-          </div>
+
+                {/* Tikrar Summary */}
+                <div
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 'var(--radius-md)',
+                    backgroundColor: '#f0f9ff',
+                    border: '1px solid #bae6fd',
+                  }}
+                >
+                  <div style={{ fontSize: '11px', fontWeight: 600, color: '#0284c7' }}>
+                    ت Қайталау
+                  </div>
+                  <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#0369a1', marginTop: '2px' }}>
+                    {stats.tikrarCount} / {students.length}
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#0284c7' }}>
+                    {stats.tikrarPages} бет тапсырылды
+                  </div>
+                </div>
+
+                {/* Attendance Summary */}
+                <div
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 'var(--radius-md)',
+                    backgroundColor: 'var(--color-surface-subtle)',
+                    border: '1px solid var(--color-border)',
+                  }}
+                >
+                  <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>
+                    Қатысу
+                  </div>
+                  <div style={{ fontSize: '14.5px', fontWeight: 800, color: 'var(--color-text-primary)', marginTop: '2px' }}>
+                    {stats.attendedCount} / {students.length}
+                  </div>
+                  <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                    қатысты
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Search & Actions Bar */}
+            <div
+              className="no-print"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px',
+                marginBottom: '12px',
+              }}
+            >
+              <input
+                type="text"
+                placeholder={t.searchStudentShort}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{
+                  padding: '8px 12px',
+                  fontSize: '13.5px',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-md)',
+                  backgroundColor: 'var(--color-surface)',
+                  flex: 1,
+                  minWidth: '180px',
+                }}
+              />
+
+              <button
+                onClick={handleMarkAllCompleted}
+                className="btn btn-secondary"
+                style={{
+                  minHeight: '36px',
+                  padding: '6px 12px',
+                  fontSize: '12.5px',
+                  borderRadius: 'var(--radius-md)',
+                  gap: '5px',
+                }}
+                title={t.markAllCompleted}
+              >
+                <IconCheck size={14} color="var(--color-status-completed)" />
+                <span>{t.allAttended}</span>
+              </button>
+            </div>
+
+            {/* Quick Filter Tabs */}
+            <div
+              className="no-print"
+              style={{
+                display: 'flex',
+                gap: '6px',
+                marginBottom: '14px',
+              }}
+            >
+              {[
+                { id: 'all', label: `Барлығы (${students.length})` },
+                { id: 'submitted', label: 'Тапсырғандар' },
+                { id: 'unsubmitted', label: 'Тапсырмағандар' },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => setFilterMode(f.id as typeof filterMode)}
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    borderRadius: '20px',
+                    border: '1px solid',
+                    cursor: 'pointer',
+                    backgroundColor: filterMode === f.id ? 'var(--color-primary)' : 'var(--color-surface)',
+                    borderColor: filterMode === f.id ? 'var(--color-primary)' : 'var(--color-border)',
+                    color: filterMode === f.id ? '#fff' : 'var(--color-text-secondary)',
+                    transition: 'all 0.15s',
+                  }}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Loading or List */}
+            {isLoading ? (
+              <LoadingSpinner message={t.groupStudentsLoadingMsg} />
+            ) : visibleStudents.length === 0 ? (
+              <div
+                style={{
+                  textAlign: 'center',
+                  padding: '36px 16px',
+                  color: 'var(--color-text-muted)',
+                }}
+              >
+                {students.length === 0 ? t.groupNoActiveStudents : t.groupNoMatchingStudents}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {visibleStudents.map((student, idx) => {
+                  const initials = student.fullName
+                    .split(' ')
+                    .map((n) => n[0])
+                    .slice(0, 2)
+                    .join('')
+                    .toUpperCase();
+
+                  const currentAttendance = lessonStatuses[student.id];
+
+                  // Find Жаттау and Қайталау entries
+                  const hifzEntry = dayEntries.find(
+                    (e) => e.studentId === student.id && e.type === 'NEW_MEMORIZATION'
+                  );
+                  const tikrarEntry = dayEntries.find(
+                    (e) => e.studentId === student.id && e.type === 'REVISION'
+                  );
+
+                  const hifzFormatted = formatJournalEntry(hifzEntry);
+                  const tikrarFormatted = formatJournalEntry(tikrarEntry);
+
+                  return (
+                    <div
+                      key={student.id}
+                      className="card"
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid var(--color-border)',
+                        backgroundColor: 'var(--color-surface)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '10px',
+                      }}
+                    >
+                      {/* Student Header: Initials, Name, and Attendance LessonMarker */}
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          borderBottom: '1px solid var(--color-border)',
+                          paddingBottom: '8px',
+                        }}
+                      >
+                        <div
+                          onClick={() => onSelectStudent(student.id)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '10px',
+                            cursor: 'pointer',
+                            flex: 1,
+                            minWidth: 0,
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: '32px',
+                              height: '32px',
+                              borderRadius: '50%',
+                              backgroundColor: 'var(--color-surface-subtle)',
+                              border: '1px solid var(--color-border)',
+                              color: 'var(--color-text-secondary)',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {initials}
+                          </div>
+
+                          <div style={{ overflow: 'hidden' }}>
+                            <div
+                              style={{
+                                fontSize: '14.5px',
+                                fontWeight: 700,
+                                color: 'var(--color-text-primary)',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {idx + 1}. {student.fullName}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Quick Attendance Marker */}
+                        <div style={{ flexShrink: 0 }}>
+                          <LessonMarker
+                            currentStatus={currentAttendance}
+                            onSelectStatus={(status) => handleStatusChange(student.id, status)}
+                          />
+                        </div>
+                      </div>
+
+                      {/* TWO SEPARATE SECTIONS: Жаттау (Хифз) & Қайталау (Тикрар) */}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '8px' }}>
+                        {/* 1. ЖАТТАУ (ХИФЗ) */}
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '8px 10px',
+                            borderRadius: 'var(--radius-sm)',
+                            backgroundColor:
+                              hifzFormatted.variant === 'success'
+                                ? '#f0fdf4'
+                                : hifzFormatted.variant === 'warning'
+                                ? '#fef3c7'
+                                : hifzFormatted.variant === 'danger'
+                                ? '#fee2e2'
+                                : 'var(--color-surface-subtle)',
+                            border: `1px solid ${
+                              hifzFormatted.variant === 'success'
+                                ? '#bbf7d0'
+                                : hifzFormatted.variant === 'warning'
+                                ? '#fde68a'
+                                : hifzFormatted.variant === 'danger'
+                                ? '#fca5a5'
+                                : 'var(--color-border)'
+                            }`,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                            <span
+                              style={{
+                                width: '22px',
+                                height: '22px',
+                                borderRadius: '4px',
+                                backgroundColor: '#15803d',
+                                color: '#fff',
+                                fontSize: '13px',
+                                fontWeight: 800,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                              }}
+                            >
+                              ح
+                            </span>
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: '11px', fontWeight: 600, color: '#166534' }}>
+                                Жаттау (Хифз)
+                              </div>
+                              {hifzEntry ? (
+                                <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
+                                  {hifzFormatted.pagesText}
+                                  {hifzFormatted.countText && (
+                                    <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)', marginLeft: '6px' }}>
+                                      ({hifzFormatted.countText})
+                                    </span>
+                                  )}
+                                  <span
+                                    style={{
+                                      fontSize: '11.5px',
+                                      fontWeight: 600,
+                                      marginLeft: '8px',
+                                      color:
+                                        hifzFormatted.variant === 'success'
+                                          ? '#15803d'
+                                          : hifzFormatted.variant === 'warning'
+                                          ? '#b45309'
+                                          : '#b91c1c',
+                                    }}
+                                  >
+                                    · {hifzFormatted.statusText}
+                                  </span>
+                                </div>
+                              ) : (
+                                <div style={{ fontSize: '12.5px', color: 'var(--color-text-muted)' }}>
+                                  Тапсырылмады
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Action Buttons for Жаттау */}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+                            {hifzEntry ? (
+                              <button
+                                onClick={() =>
+                                  setModalState({
+                                    student,
+                                    date: selectedDate,
+                                    type: 'NEW_MEMORIZATION',
+                                    entry: hifzEntry,
+                                  })
+                                }
+                                className="btn btn-secondary"
+                                style={{ minHeight: '32px', padding: '4px 8px', fontSize: '12px', gap: '4px' }}
+                              >
+                                <IconEdit size={13} />
+                                <span>Өзгерту</span>
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  onClick={() =>
+                                    setModalState({
+                                      student,
+                                      date: selectedDate,
+                                      type: 'NEW_MEMORIZATION',
+                                      entry: null,
+                                    })
+                                  }
+                                  className="btn btn-primary"
+                                  style={{ minHeight: '32px', padding: '4px 10px', fontSize: '12px' }}
+                                >
+                                  + Жазу
+                                </button>
+                                <button
+                                  onClick={() => handleQuickMarkUnsubmitted(student, 'NEW_MEMORIZATION')}
+                                  className="btn btn-secondary"
+                                  style={{ minHeight: '32px', padding: '4px 8px', fontSize: '12px', color: 'var(--color-text-muted)' }}
+                                  title="Тапсырмады (-) ретінде белгілеу"
+                                >
+                                  —
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* 2. ҚАЙТАЛАУ (ТИКРАР) */}
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '8px 10px',
+                            borderRadius: 'var(--radius-sm)',
+                            backgroundColor:
+                              tikrarFormatted.variant === 'success'
+                                ? '#f0f9ff'
+                                : tikrarFormatted.variant === 'warning'
+                                ? '#fef3c7'
+                                : tikrarFormatted.variant === 'danger'
+                                ? '#fee2e2'
+                                : 'var(--color-surface-subtle)',
+                            border: `1px solid ${
+                              tikrarFormatted.variant === 'success'
+                                ? '#bae6fd'
+                                : tikrarFormatted.variant === 'warning'
+                                ? '#fde68a'
+                                : tikrarFormatted.variant === 'danger'
+                                ? '#fca5a5'
+                                : 'var(--color-border)'
+                            }`,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                            <span
+                              style={{
+                                width: '22px',
+                                height: '22px',
+                                borderRadius: '4px',
+                                backgroundColor: '#0284c7',
+                                color: '#fff',
+                                fontSize: '13px',
+                                fontWeight: 800,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                              }}
+                            >
+                              ت
+                            </span>
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: '11px', fontWeight: 600, color: '#0369a1' }}>
+                                Қайталау (Тикрар)
+                              </div>
+                              {tikrarEntry ? (
+                                <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
+                                  {tikrarFormatted.pagesText}
+                                  {tikrarFormatted.countText && (
+                                    <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-secondary)', marginLeft: '6px' }}>
+                                      ({tikrarFormatted.countText})
+                                    </span>
+                                  )}
+                                  <span
+                                    style={{
+                                      fontSize: '11.5px',
+                                      fontWeight: 600,
+                                      marginLeft: '8px',
+                                      color:
+                                        tikrarFormatted.variant === 'success'
+                                          ? '#0284c7'
+                                          : tikrarFormatted.variant === 'warning'
+                                          ? '#b45309'
+                                          : '#b91c1c',
+                                    }}
+                                  >
+                                    · {tikrarFormatted.statusText}
+                                  </span>
+                                </div>
+                              ) : (
+                                <div style={{ fontSize: '12.5px', color: 'var(--color-text-muted)' }}>
+                                  Тапсырылмады
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Action Buttons for Қайталау */}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+                            {tikrarEntry ? (
+                              <button
+                                onClick={() =>
+                                  setModalState({
+                                    student,
+                                    date: selectedDate,
+                                    type: 'REVISION',
+                                    entry: tikrarEntry,
+                                  })
+                                }
+                                className="btn btn-secondary"
+                                style={{ minHeight: '32px', padding: '4px 8px', fontSize: '12px', gap: '4px' }}
+                              >
+                                <IconEdit size={13} />
+                                <span>Өзгерту</span>
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  onClick={() =>
+                                    setModalState({
+                                      student,
+                                      date: selectedDate,
+                                      type: 'REVISION',
+                                      entry: null,
+                                    })
+                                  }
+                                  className="btn btn-primary"
+                                  style={{
+                                    minHeight: '32px',
+                                    padding: '4px 10px',
+                                    fontSize: '12px',
+                                    backgroundColor: '#0284c7',
+                                    borderColor: '#0284c7',
+                                  }}
+                                >
+                                  + Жазу
+                                </button>
+                                <button
+                                  onClick={() => handleQuickMarkUnsubmitted(student, 'REVISION')}
+                                  className="btn btn-secondary"
+                                  style={{ minHeight: '32px', padding: '4px 8px', fontSize: '12px', color: 'var(--color-text-muted)' }}
+                                  title="Тапсырмады (-) ретінде белгілеу"
+                                >
+                                  —
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* -------------------- VIEW 2: WEEKLY TABLE VIEW -------------------- */}
+        {viewMode === 'weekly' && (
+          <WeeklyJournalTable
+            students={students}
+            weekDates={weekDates}
+            entries={weekEntries}
+            dutyTeacherName={user?.fullName}
+            groupCode={groupCode}
+            onSelectCell={(student, cellDate, type, entry) => {
+              setModalState({
+                student,
+                date: cellDate,
+                type,
+                entry: entry || null,
+              });
+            }}
+            onPrevWeek={handlePrevWeek}
+            onNextWeek={handleNextWeek}
+            onCurrentWeek={handleCurrentWeek}
+            isCurrentWeek={currentWeekMonday === getWeekDates(todayStr)[0]}
+          />
         )}
       </div>
+
+      {/* Journal Entry Modal */}
+      {modalState && (
+        <JournalEntryModal
+          isOpen={true}
+          onClose={() => setModalState(null)}
+          student={modalState.student}
+          date={modalState.date}
+          initialType={modalState.type}
+          entry={modalState.entry}
+          onSuccess={() => {
+            loadDailyData();
+            if (viewMode === 'weekly') loadWeeklyData();
+          }}
+        />
+      )}
     </div>
   );
 };

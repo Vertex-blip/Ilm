@@ -29,8 +29,13 @@ class LearningController {
         return learning.studentProgress(id);
     }
     @GetMapping("/quran-journal") List<ApiDtos.ProgressView> journal(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return learning.journal(date);
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        if (startDate != null && endDate != null) {
+            return learning.journalRange(startDate, endDate);
+        }
+        return learning.journal(date != null ? date : LocalDate.now(LearningService.SCHOOL_ZONE));
     }
     @PostMapping("/{id}/quran-progress") ResponseEntity<ApiDtos.ProgressView> createProgress(
             @PathVariable Long id, @Valid @RequestBody ApiDtos.ProgressInput input) {
@@ -40,6 +45,11 @@ class LearningController {
             @PathVariable Long id, @PathVariable Long progressId,
             @Valid @RequestBody ApiDtos.ProgressInput input) {
         return learning.updateProgress(id, progressId, input);
+    }
+    @DeleteMapping("/{id}/quran-progress/{progressId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deleteProgress(@PathVariable Long id, @PathVariable Long progressId) {
+        learning.deleteProgress(id, progressId);
     }
 
     @GetMapping("/{id}/notes") List<ApiDtos.NoteView> notes(@PathVariable Long id) {

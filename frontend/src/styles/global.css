@@ -246,3 +246,26 @@ h1, h2, h3, h4 {
 .safe-bottom {
   padding-bottom: max(16px, var(--tg-safe-bottom));
 }
+
+/* Print styling for Madrasah paper journal export */
+@media print {
+  .no-print,
+  nav,
+  button:not(.print-include) {
+    display: none !important;
+  }
+
+  body, #root, .app-container {
+    background-color: #fff !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
+  @page {
+    size: landscape;
+    margin: 8mm;
+  }
+}
