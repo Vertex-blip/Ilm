@@ -63,13 +63,10 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/students/me").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/students/me/lessons", "/api/students/me/quran-progress",
                         "/api/stats/me").hasRole("STUDENT")
-                .requestMatchers(HttpMethod.GET, "/api/students", "/api/students/*",
-                        "/api/students/*/lessons", "/api/students/*/quran-progress",
-                        "/api/students/*/notes", "/api/stats").hasAnyRole("TEACHER", "ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/api/students/*/lessons/*", "/api/students/*/quran-progress/*",
-                        "/api/students/*/group").hasAnyRole("TEACHER", "ADMIN")
-                .requestMatchers(HttpMethod.POST, "/api/students/*/approve", "/api/students/*/quran-progress",
-                        "/api/students/*/notes").hasAnyRole("TEACHER", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/students", "/api/students/**", "/api/stats").hasAnyRole("TEACHER", "ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/students/**").hasAnyRole("TEACHER", "ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/students/**").hasAnyRole("TEACHER", "ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/students/**").hasAnyRole("TEACHER", "ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/admin/teachers").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/admin/teachers/*").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/admin/users", "/api/admin/users/*",

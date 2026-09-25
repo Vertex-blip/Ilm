@@ -3,6 +3,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { Header } from '../../components/common/Header';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
+import { Modal } from '../../components/common/Modal';
 import { ChangeGroupModal } from '../../components/forms/ChangeGroupModal';
 import { studentApi } from '../../api/students';
 import type { StudentView } from '../../types/api';
@@ -26,8 +27,10 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Approval modal state
+  // Approval & rejection modal state
   const [approvingStudent, setApprovingStudent] = useState<StudentView | null>(null);
+  const [rejectingStudent, setRejectingStudent] = useState<StudentView | null>(null);
+  const [isActionLoading, setIsActionLoading] = useState(false);
 
   const fetchStudents = useCallback(async () => {
     setIsLoading(true);
@@ -42,6 +45,20 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
       setIsLoading(false);
     }
   }, []);
+
+  const handleConfirmReject = async () => {
+    if (!rejectingStudent) return;
+    setIsActionLoading(true);
+    try {
+      await studentApi.deleteStudent(rejectingStudent.id);
+      setRejectingStudent(null);
+      await fetchStudents();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t.rejectError);
+    } finally {
+      setIsActionLoading(false);
+    }
+  };
 
   useEffect(() => {
     fetchStudents();
@@ -220,6 +237,111 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
                 .join('')
                 .toUpperCase();
 
+              if (student.status === 'PENDING') {
+                return (
+                  <div
+                    key={student.id}
+                    className="card"
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '12px',
+                      padding: '14px 16px',
+                    }}
+                  >
+                    {/* Top: Avatar, Name, Email */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                      <div
+                        style={{
+                          width: '42px',
+                          height: '42px',
+                          borderRadius: '50%',
+                          backgroundColor: 'var(--color-primary-light)',
+                          border: '1px solid var(--color-border)',
+                          color: 'var(--color-primary)',
+                          fontSize: '14px',
+                          fontWeight: 700,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {initials}
+                      </div>
+
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div
+                          style={{
+                            fontSize: '15px',
+                            fontWeight: 700,
+                            color: 'var(--color-text-primary)',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {student.fullName}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: '12.5px',
+                            color: 'var(--color-text-muted)',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          <span style={{ color: 'var(--color-gold-dark)', fontWeight: 600 }}>
+                            {t.pendingTab || 'Күтуде'}
+                          </span>
+                          {student.email.endsWith('@ilm.invalid') ? '' : ` • ${student.email}`}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Action Buttons: Отклонить & Подтвердить (50% / 50% grid, no overflow, touch-friendly) */}
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '1fr 1fr',
+                        gap: '8px',
+                        paddingTop: '8px',
+                        borderTop: '1px solid var(--color-border-subtle)',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setRejectingStudent(student)}
+                        className="btn btn-secondary"
+                        style={{
+                          minHeight: '38px',
+                          padding: '6px 12px',
+                          fontSize: '13px',
+                          color: 'var(--color-status-absent)',
+                          borderColor: 'var(--color-status-absent-border)',
+                        }}
+                      >
+                        {t.rejectButton}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setApprovingStudent(student)}
+                        className="btn btn-primary"
+                        style={{
+                          minHeight: '38px',
+                          padding: '6px 12px',
+                          fontSize: '13px',
+                          fontWeight: 600,
+                        }}
+                      >
+                        {t.approveButton}
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
               return (
                 <div
                   key={student.id}
@@ -230,10 +352,11 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
                     justifyContent: 'space-between',
                     padding: '12px 14px',
                     cursor: 'pointer',
+                    gap: '12px',
                   }}
                   onClick={() => onSelectStudent(student.id)}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: 1 }}>
                     <div
                       style={{
                         width: '40px',
@@ -253,47 +376,37 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
                       {initials}
                     </div>
 
-                    <div>
+                    <div style={{ minWidth: 0, flex: 1 }}>
                       <div
                         style={{
                           fontSize: '15px',
                           fontWeight: 600,
                           color: 'var(--color-text-primary)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
                         }}
                       >
                         {student.fullName}
                       </div>
-                      <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-                        {student.groupCode || t.noGroup}{student.email.endsWith('@ilm.invalid') ? '' : ` • ${student.email}`}
+                      <div
+                        style={{
+                          fontSize: '12px',
+                          color: 'var(--color-text-muted)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {student.groupCode || t.noGroup}
+                        {student.email.endsWith('@ilm.invalid') ? '' : ` • ${student.email}`}
                       </div>
                     </div>
                   </div>
 
-                  {student.status === 'PENDING' ? (
-                    <div style={{ display: 'flex', gap: '6px' }}>
-                      <button
-                        onClick={async (e) => {
-                          e.stopPropagation();
-                          if (!window.confirm(`${student.fullName} ${t.rejectConfirm}`)) return;
-                          try { await studentApi.deleteStudent(student.id); await fetchStudents(); }
-                          catch (err) { setError(err instanceof Error ? err.message : t.rejectError); }
-                        }}
-                        className="btn btn-secondary"
-                        style={{ minHeight: '34px', padding: '4px 10px', fontSize: '12px' }}
-                      >
-                        {t.rejectButton}
-                      </button>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); setApprovingStudent(student); }}
-                        className="btn btn-primary"
-                        style={{ minHeight: '34px', padding: '4px 12px', fontSize: '12.5px' }}
-                      >
-                        {t.approveButton}
-                      </button>
-                    </div>
-                  ) : (
+                  <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>
                     <IconChevronRight size={18} color="var(--color-text-muted)" />
-                  )}
+                  </span>
                 </div>
               );
             })}
@@ -312,6 +425,37 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
           currentGroup={null}
           onSuccess={fetchStudents}
         />
+      )}
+
+      {/* Rejection Confirmation Modal */}
+      {rejectingStudent && (
+        <Modal
+          isOpen={Boolean(rejectingStudent)}
+          onClose={() => setRejectingStudent(null)}
+          title={t.rejectButton}
+        >
+          <div style={{ fontSize: '15px', color: 'var(--color-text-primary)', marginBottom: '18px', lineHeight: 1.5 }}>
+            <strong>{rejectingStudent.fullName}</strong> {t.rejectConfirm}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <button
+              type="button"
+              onClick={() => setRejectingStudent(null)}
+              className="btn btn-secondary"
+              disabled={isActionLoading}
+            >
+              {t.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmReject}
+              className="btn btn-danger"
+              disabled={isActionLoading}
+            >
+              {isActionLoading ? t.loading : t.rejectButton}
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   );
