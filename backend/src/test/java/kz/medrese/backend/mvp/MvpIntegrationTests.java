@@ -121,6 +121,19 @@ class MvpIntegrationTests {
         mvc.perform(post("/api/health").with(csrf())).andExpect(status().isForbidden());
     }
 
+    @Test void unauthenticatedProtectedEndpointsReturn403AndCspHeadersPresent() throws Exception {
+        mvc.perform(get("/api/students"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("Content-Security-Policy", "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org https://t.me https://*.t.me"))
+                .andExpect(header().doesNotExist("X-Frame-Options"));
+
+        mvc.perform(get("/api/admin/users"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/ai/chat").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"hello\"}"))
+                .andExpect(status().isForbidden());
+    }
+
     @Test void csrfIsRequiredForRegistrationAndLogin() throws Exception {
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                 .content(registerBody("new@example.com"))).andExpect(status().isForbidden());

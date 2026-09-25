@@ -25,6 +25,6 @@ export const ChangePasswordScreen: React.FC = () => {
       <input className="form-input" type="password" autoComplete="new-password" minLength={12} value={newPassword} onChange={e => setNewPassword(e.target.value)} required />
       {error && <p role="alert">{error}</p>}
       <button className="btn btn-primary" disabled={busy}>{t.save}</button>
-    </form><button className="btn btn-secondary" onClick={logout}>{t.exitButton}</button>
+    </form><button className="btn btn-secondary" onClick={() => { void logout().catch(() => {}); }}>{t.exitButton}</button>
   </div>;
 };

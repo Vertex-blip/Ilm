@@ -161,7 +161,7 @@ export const Header: React.FC<HeaderProps> = ({
             rightAction
           ) : user ? (
             <button
-              onClick={logout}
+              onClick={() => { void logout().catch(() => {}); }}
               title={t.logoutButton}
               style={{
                 background: 'transparent',

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import type { UserView, LoginPayload, RegisterPayload } from '../types/api';
 import { authApi } from '../api/auth';
 import { ApiError } from '../api/client';
+import { sessionManager, isSessionOrAbortError } from '../api/sessionManager';
 
 interface AuthContextType {
   user: UserView | null;
@@ -24,22 +25,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshUser = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    const requestGen = sessionManager.getGeneration();
     try {
       const currentUser = await authApi.me();
+      // Guard against race conditions and late responses after logout/user change
+      if (!sessionManager.isCurrentGeneration(requestGen)) {
+        return;
+      }
+      sessionManager.syncUser(currentUser);
       setUser(currentUser);
     } catch (err) {
+      if (!sessionManager.isCurrentGeneration(requestGen) || isSessionOrAbortError(err)) {
+        return;
+      }
       if (err instanceof ApiError) {
         // 401/403 means user is simply not logged in
         if (err.status === 401 || err.status === 403) {
+          sessionManager.syncUser(null);
           setUser(null);
         } else {
           setError(err.message);
         }
       } else {
+        sessionManager.syncUser(null);
         setUser(null);
       }
     } finally {
-      setIsLoading(false);
+      if (sessionManager.isCurrentGeneration(requestGen)) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
@@ -51,6 +65,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setError(null);
     try {
       const loggedInUser = await authApi.login(payload);
+      sessionManager.onLogin(loggedInUser);
       setUser(loggedInUser);
       return loggedInUser;
     } catch (err) {
@@ -68,6 +83,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const newUser = await authApi.register(payload);
       // Backend automatically sets new registrations to status PENDING
+      sessionManager.onLogin(newUser);
       setUser(newUser);
       return newUser;
     } catch (err) {
@@ -81,13 +97,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async (): Promise<void> => {
+    setError(null);
     try {
+      // 1. First server must confirm session termination
       await authApi.logout();
-    } catch (err) {
-      console.error('Logout error:', err);
-    } finally {
+
+      // 2. Server confirmed logout: advance generation, abort requests, clear all caches
+      sessionManager.onLogout();
       setUser(null);
       setError(null);
+    } catch (err) {
+      // 3. If logout is not confirmed, DO NOT pretend logout succeeded
+      console.error('Logout error:', err);
+      const message =
+        err instanceof ApiError
+          ? err.message
+          : 'Жүйеден шығу мүмкін болмады. Интернет немесе сервермен байланысты тексеріңіз.';
+      setError(message);
+      throw err;
     }
   };
 

@@ -156,7 +156,7 @@ export const ProfileScreen: React.FC = () => {
 
         {/* Logout Button */}
         <button
-          onClick={logout}
+          onClick={() => { void logout().catch(() => {}); }}
           className="btn btn-danger"
           style={{ width: '100%', fontSize: '15px' }}
         >

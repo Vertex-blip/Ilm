@@ -5,6 +5,7 @@ import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { JournalEntryModal } from '../../components/forms/JournalEntryModal';
 import { studentApi } from '../../api/students';
 import { learningApi } from '../../api/learning';
+import { isSessionOrAbortError } from '../../api/sessionManager';
 import { formatJournalEntry } from '../../data/quranPages';
 import type { ProgressType, ProgressView, StudentView } from '../../types/api';
 import { useLanguage } from '../../context/LanguageContext';
@@ -29,6 +30,7 @@ export const TeacherQuranScreen: React.FC = () => {
       setStudents(list);
       setEntries(await learningApi.getQuranJournal(date));
     } catch (err) {
+      if (isSessionOrAbortError(err)) return;
       setError(err instanceof Error ? err.message : t.journalLoadError);
     } finally { setLoading(false); }
   }, [date, t.journalLoadError]);

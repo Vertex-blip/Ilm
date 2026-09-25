@@ -3,6 +3,7 @@ target/
 backend/target/
 frontend/node_modules/
 frontend/dist/
+frontend/dist-test/
 
 # Ignore compiled archives, but preserve the Maven Wrapper JAR required on a fresh clone
 *.jar

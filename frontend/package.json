@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vite build --ssr test/security.test.ts --outDir dist-test && node --test dist-test/assets/*.js"
   },
   "dependencies": {
     "react": "^19.2.8",

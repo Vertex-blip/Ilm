@@ -7,6 +7,7 @@ import { Modal } from '../../components/common/Modal';
 import { ChangeGroupModal } from '../../components/forms/ChangeGroupModal';
 import { AddStudentModal } from '../../components/forms/AddStudentModal';
 import { studentApi } from '../../api/students';
+import { isSessionOrAbortError } from '../../api/sessionManager';
 import type { StudentView } from '../../types/api';
 import { IconChevronRight, IconPlus } from '../../components/common/Icons';
 
@@ -41,12 +42,15 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
       const list = await studentApi.getStudentsList();
       setStudents(list);
     } catch (err: unknown) {
+      if (isSessionOrAbortError(err)) {
+        return;
+      }
       const msg = err instanceof Error ? err.message : t.studentsLoadError;
       setError(msg);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [t.studentsLoadError]);
 
   const handleConfirmReject = async () => {
     if (!rejectingStudent) return;

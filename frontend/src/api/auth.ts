@@ -1,4 +1,4 @@
-import { request, invalidateCsrfToken } from './client';
+import { request, ApiError } from './client';
 import type { LoginPayload, RegisterPayload, UserView } from '../types/api';
 
 export const authApi = {
@@ -20,9 +20,41 @@ export const authApi = {
     try {
       await request<void>('/api/auth/logout', {
         method: 'POST',
+        skipSessionAbort: true,
       });
-    } finally {
-      invalidateCsrfToken();
+      return; // HTTP 200/204 from POST /api/auth/logout -> logout confirmed by server
+    } catch {
+      // POST logout returned error (401, 403 like CSRF rejection, network error, 500, etc.)
+      // Perform control check GET /api/auth/me to verify whether session is actually terminated
+    }
+
+    let activeUser: UserView | null = null;
+    try {
+      activeUser = await request<UserView>('/api/auth/me', {
+        method: 'GET',
+        skipSessionAbort: true,
+        skipGenerationCheck: true,
+      });
+    } catch (checkErr) {
+      if (checkErr instanceof ApiError && (checkErr.status === 401 || checkErr.status === 403)) {
+        // Control check confirms: server has no active authorized session
+        return;
+      }
+      // Network error or other failure during control check -> logout cannot be confirmed
+      throw new ApiError(
+        0,
+        'Не удалось завершить сеанс. Попробуйте ещё раз',
+        'Шығу қатесі'
+      );
+    }
+
+    if (activeUser && activeUser.id) {
+      // Control check shows session is still active on server!
+      throw new ApiError(
+        403,
+        'Не удалось завершить сеанс. Попробуйте ещё раз',
+        'Шығу қатесі'
+      );
     }
   },
 
@@ -31,8 +63,10 @@ export const authApi = {
       method: 'GET',
     });
   },
+
   changePassword: (currentPassword: string, newPassword: string): Promise<UserView> =>
     request<UserView>('/api/auth/change-password', {
-      method: 'POST', body: JSON.stringify({ currentPassword, newPassword }),
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
     }),
 };

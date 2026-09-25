@@ -172,4 +172,5 @@ export interface AiChatResponse {
   answer: string;
   actions: string[];
   model: string;
+  readyToConfirm: boolean;
 }

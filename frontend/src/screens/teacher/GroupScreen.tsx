@@ -9,6 +9,7 @@ import { JournalEntryModal } from '../../components/forms/JournalEntryModal';
 import { WeeklyJournalTable } from '../../components/common/WeeklyJournalTable';
 import { studentApi } from '../../api/students';
 import { learningApi } from '../../api/learning';
+import { isSessionOrAbortError } from '../../api/sessionManager';
 import { formatJournalEntry } from '../../data/quranPages';
 import type { StudentView, LessonStatus, ProgressView, ProgressType } from '../../types/api';
 import {
@@ -121,6 +122,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
         setDayEntries([]);
       }
     } catch (err: unknown) {
+      if (isSessionOrAbortError(err)) return;
       const msg = err instanceof Error ? err.message : t.groupLoadError;
       setError(msg);
     } finally {

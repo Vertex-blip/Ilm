@@ -52,6 +52,12 @@ class SecurityConfig {
         csrfRepository.setHeaderName("X-CSRF-TOKEN");
         http
             .securityContext(context -> context.securityContextRepository(contextRepository))
+            .headers(headers -> headers
+                .frameOptions(frame -> frame.disable())
+                .contentSecurityPolicy(csp -> csp
+                    .policyDirectives("frame-ancestors 'self' https://web.telegram.org https://*.telegram.org https://t.me https://*.t.me")
+                )
+            )
             .csrf(csrf -> csrf.csrfTokenRepository(csrfRepository)
                     .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
             .authorizeHttpRequests(auth -> auth

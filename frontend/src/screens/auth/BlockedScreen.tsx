@@ -90,7 +90,7 @@ export const BlockedScreen: React.FC = () => {
         )}
 
         <button
-          onClick={logout}
+          onClick={() => { void logout().catch(() => {}); }}
           className="btn btn-secondary"
           style={{ width: '100%' }}
         >

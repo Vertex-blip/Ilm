@@ -1,4 +1,5 @@
 import type { ApiErrorResponse } from '../types/api';
+import { sessionManager, SessionExpiredError, isSessionOrAbortError } from './sessionManager';
 
 export class ApiError extends Error {
   status: number;
@@ -60,14 +61,36 @@ export function invalidateCsrfToken() {
   cachedCsrfToken = null;
 }
 
-interface RequestOptions extends RequestInit {
+// Automatically clear CSRF token when session changes
+sessionManager.registerCacheClear(invalidateCsrfToken);
+
+export interface RequestOptions extends RequestInit {
   isRetry?: boolean;
+  skipSessionAbort?: boolean;
+  skipGenerationCheck?: boolean;
+}
+
+function mergeSignals(sig1: AbortSignal, sig2?: AbortSignal | null): AbortSignal {
+  if (!sig2) return sig1;
+  if (typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([sig1, sig2]);
+  }
+  const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  if (sig1.aborted || sig2.aborted) {
+    controller.abort();
+    return controller.signal;
+  }
+  sig1.addEventListener('abort', onAbort, { once: true });
+  sig2.addEventListener('abort', onAbort, { once: true });
+  return controller.signal;
 }
 
 /**
- * Centralized API requester with automatic CSRF token management and error handling
+ * Centralized API requester with automatic CSRF token management, session generation check, and error handling
  */
 export async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+  const requestGen = sessionManager.getGeneration();
   const method = (options.method || 'GET').toUpperCase();
   const requiresCsrf = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
 
@@ -89,13 +112,24 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
     headers['Content-Type'] = 'application/json';
   }
 
+  let signal = options.signal;
+  if (!options.skipSessionAbort) {
+    signal = mergeSignals(sessionManager.getAbortSignal(), options.signal);
+  }
+
   try {
     const response = await fetch(endpoint, {
       ...options,
       method,
       headers,
+      signal,
       credentials: 'include', // Ensure HttpOnly session cookies are transmitted
     });
+
+    // Check generation immediately after response
+    if (!options.skipGenerationCheck && !sessionManager.isCurrentGeneration(requestGen)) {
+      throw new SessionExpiredError('Request discarded because session changed');
+    }
 
     // If 403 occurred on CSRF-protected endpoint, it might be due to an expired/missing CSRF token
     if (response.status === 403 && requiresCsrf && !options.isRetry) {
@@ -160,13 +194,21 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
       throw new ApiError(response.status, errorMessage, errorTitle);
     }
 
+    // Verify generation again before parsing data
+    if (!options.skipGenerationCheck && !sessionManager.isCurrentGeneration(requestGen)) {
+      throw new SessionExpiredError('Request discarded because session changed');
+    }
+
     if (isJson) {
       return (await response.json()) as T;
     }
 
     return (await response.text()) as unknown as T;
   } catch (error) {
-    if (error instanceof ApiError) {
+    if (error instanceof ApiError || error instanceof SessionExpiredError) {
+      throw error;
+    }
+    if (isSessionOrAbortError(error)) {
       throw error;
     }
     // Network errors, connection refused, offline

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { aiApi } from '../../api/ai';
 import { studentApi } from '../../api/students';
 import { ApiError } from '../../api/client';
+import { isSessionOrAbortError } from '../../api/sessionManager';
 import { Header } from '../../components/common/Header';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { IconCheck, IconCross, IconEdit, IconMessage, IconPaperPlane } from '../../components/common/Icons';
@@ -12,6 +13,21 @@ type GroupCode = 'GROUP_1' | 'GROUP_2';
 type ContextChoice = { type: 'none' } | { type: 'student'; student: StudentView } | { type: 'group'; code: GroupCode };
 type ChatMessage = { id: string; role: 'teacher' | 'assistant'; text: string; isPreview?: boolean; actions?: string[] };
 type PendingAction = { original: string; enriched: string; preview: string };
+
+function renderMessage(text: string): React.ReactNode {
+  const renderInline = (line: string) => line.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
+    part.startsWith('**') && part.endsWith('**')
+      ? <strong key={index}>{part.slice(2, -2)}</strong>
+      : <React.Fragment key={index}>{part}</React.Fragment>
+  );
+
+  return text.split('\n').map((line, index) => (
+    <React.Fragment key={index}>
+      {index > 0 ? <br /> : null}
+      {renderInline(line.replace(/^\s*[-*]\s+/, '• '))}
+    </React.Fragment>
+  ));
+}
 
 const MUTATION_WORDS = /(?:жоспар(?:ын|ды)?\s*(?:жаса|құр|өзгерт|жеңілдет|қайта)|тағайында|тапсырма\s*бер|ауыстыр|қайта\s*есепте|перенес|перерасч|назнач|созда[йт]|измени|облегчи|распредели)/i;
 
@@ -54,6 +70,7 @@ export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assigne
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState<PendingAction | null>(null);
+  const [clarification, setClarification] = useState<PendingAction | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -62,7 +79,9 @@ export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assigne
     let active = true;
     studentApi.getStudentsList().then((data) => {
       if (active) setStudents(data.filter((student) => student.status === 'ACTIVE' && student.groupCode && assignedGroups.includes(student.groupCode)));
-    }).catch(() => { if (active) setError(copy.studentsError); });
+    }).catch((err) => {
+      if (active && !isSessionOrAbortError(err)) setError(copy.studentsError);
+    });
     return () => { active = false; };
   }, [assignedGroups, copy.studentsError]);
 
@@ -72,13 +91,18 @@ export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assigne
     setMessages((current) => [...current, { ...message, id: crypto.randomUUID() }]);
   };
 
-  const ask = async (visibleText: string, serverText: string, previewOnly: boolean) => {
+  const ask = async (visibleText: string, serverText: string, previewOnly: boolean, action?: PendingAction) => {
     setLoading(true); setError(null);
     addMessage({ role: 'teacher', text: visibleText });
     try {
       const response = await aiApi.chat(serverText, previewOnly);
-      addMessage({ role: 'assistant', text: response.answer, isPreview: previewOnly, actions: response.actions });
-      if (previewOnly) setPending({ original: visibleText, enriched: contextPrefix(choice) + visibleText, preview: response.answer });
+      addMessage({ role: 'assistant', text: response.answer, isPreview: response.readyToConfirm, actions: response.actions });
+      if (previewOnly && response.readyToConfirm) {
+        setPending(action ?? { original: visibleText, enriched: contextPrefix(choice) + visibleText, preview: response.answer });
+        setClarification(null);
+      } else if (previewOnly) {
+        setClarification(action ?? { original: visibleText, enriched: contextPrefix(choice) + visibleText, preview: response.answer });
+      }
     } catch (err) {
       setError(safeError(err, copy.safeError));
     } finally { setLoading(false); }
@@ -88,11 +112,22 @@ export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assigne
     const trimmed = text.trim();
     if (!trimmed || loading) return;
     setDraft(''); setPending(null);
+    const previewInstruction = language === 'kk'
+      ? 'Бұл тек алдын ала қарау. Ешбір өзгертетін tool қолданба және деректерді өзгертпе. Кімге, қандай мерзімге, не өзгеретінін және қанша тапсырма болатынын қысқа әрі нақты түсіндір. Нақты дерек жетпесе, тек қажетті сұрақты қой. '
+      : 'Это только предварительный просмотр. Не вызывай изменяющие tools и не изменяй данные. Кратко и точно укажи, что изменится, для кого, на какой срок и сколько заданий получится. Если данных недостаточно, задай только необходимый вопрос. ';
+    if (clarification) {
+      const continued = {
+        original: clarification.original + '\n' + trimmed,
+        enriched: clarification.enriched + '\n' +
+          (language === 'kk' ? 'Ұстаздың қосымша жауабы: ' : 'Дополнительный ответ преподавателя: ') + trimmed,
+        preview: '',
+      };
+      setClarification(null);
+      await ask(trimmed, previewInstruction + continued.enriched, true, continued);
+      return;
+    }
     const enriched = contextPrefix(choice) + trimmed;
     if (MUTATION_WORDS.test(trimmed)) {
-      const previewInstruction = language === 'kk'
-        ? 'Бұл тек алдын ала қарау. Ешбір өзгертетін tool қолданба және деректерді өзгертпе. Кімге, қандай мерзімге, не өзгеретінін және қанша тапсырма болатынын қысқа әрі нақты түсіндір. Нақты дерек жетпесе, сұрақ қой. '
-        : 'Это только предварительный просмотр. Не вызывай изменяющие tools и не изменяй данные. Кратко и точно укажи, что изменится, для кого, на какой срок и сколько заданий получится. Если данных недостаточно, задай уточняющий вопрос. ';
       await ask(trimmed, previewInstruction + enriched, true);
     } else {
       await ask(trimmed, enriched, false);
@@ -113,7 +148,7 @@ export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assigne
     requestAnimationFrame(() => document.getElementById('ilm-ai-input')?.focus());
   };
 
-  const cancel = () => { setPending(null); addMessage({ role: 'assistant', text: copy.cancelled }); };
+  const cancel = () => { setPending(null); setClarification(null); addMessage({ role: 'assistant', text: copy.cancelled }); };
 
   return (
     <div className="ilm-ai-screen">
@@ -150,7 +185,7 @@ export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assigne
               <article key={message.id} className={`ilm-ai-message ${message.role}`}>
                 <div className="ilm-ai-message-label">{message.role === 'teacher' ? (language === 'kk' ? 'Сіз' : 'Вы') : 'ILM AI'}</div>
                 {message.isPreview ? <div className="ilm-ai-preview-label">{copy.previewTitle}</div> : null}
-                <p>{message.text}</p>
+                <p>{renderMessage(message.text)}</p>
                 {message.actions && message.actions.length > 0 ? <div className="ilm-ai-action-status"><IconCheck size={15} /> {copy.done}</div> : null}
               </article>
             ))}

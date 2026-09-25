@@ -5,6 +5,7 @@ import { initTelegramApp, setTelegramBackButton } from './telegram/webapp';
 import { LoadingSpinner } from './components/common/LoadingSpinner';
 import { BottomNav } from './components/common/BottomNav';
 import type { ActiveTab } from './components/common/BottomNav';
+import { ErrorBanner } from './components/common/ErrorBanner';
 
 // Auth Screens
 import { LoginScreen } from './screens/auth/LoginScreen';
@@ -39,7 +40,7 @@ type TeacherSubScreen =
   | { type: 'quran' };
 
 const MainContent: React.FC = () => {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, error, clearError } = useAuth();
   const { t } = useLanguage();
 
   // Auth flow state
@@ -53,9 +54,27 @@ const MainContent: React.FC = () => {
 
   // Student navigation state
   const [studentTab, setStudentTab] = useState<ActiveTab>('home');
+
+  // Reset navigation and teacher data whenever the logged in user changes
+  useEffect(() => {
+    setTeacherTab('home');
+    setTeacherSubScreen({ type: 'none' });
+    setStudentTab('home');
+    setAdminTeachers(false);
+    if (!user || user.role !== 'TEACHER') {
+      setAssignedGroups([]);
+    }
+  }, [user?.id, user?.role]);
+
   useEffect(() => {
     if (user?.role === 'TEACHER' && !user.mustChangePassword) {
-      request<string[]>('/api/teacher/groups').then(codes => setAssignedGroups(codes.filter((c): c is 'GROUP_1' | 'GROUP_2' => c === 'GROUP_1' || c === 'GROUP_2'))).catch(() => setAssignedGroups([]));
+      request<string[]>('/api/teacher/groups')
+        .then((codes) =>
+          setAssignedGroups(
+            codes.filter((c): c is 'GROUP_1' | 'GROUP_2' => c === 'GROUP_1' || c === 'GROUP_2')
+          )
+        )
+        .catch(() => setAssignedGroups([]));
     }
   }, [user?.id, user?.role, user?.mustChangePassword]);
 
@@ -91,10 +110,18 @@ const MainContent: React.FC = () => {
     );
   }
 
+  // Common error alert wrapper for authenticated screens
+  const globalErrorBanner = error ? (
+    <div style={{ maxWidth: '1440px', margin: '0 auto 8px', padding: '0 16px', width: '100%' }}>
+      <ErrorBanner message={error} onDismiss={clearError} />
+    </div>
+  ) : null;
+
   // 2. Pending account status
   if (user.status === 'PENDING') {
     return (
-      <div className="app-container" style={{ maxWidth: '520px' }}>
+      <div className="app-container" key={user.id} style={{ maxWidth: '520px' }}>
+        {globalErrorBanner}
         <PendingScreen />
       </div>
     );
@@ -103,14 +130,16 @@ const MainContent: React.FC = () => {
   // 3. Blocked account status
   if (user.status === 'BLOCKED') {
     return (
-      <div className="app-container" style={{ maxWidth: '520px' }}>
+      <div className="app-container" key={user.id} style={{ maxWidth: '520px' }}>
+        {globalErrorBanner}
         <BlockedScreen />
       </div>
     );
   }
   if (user.mustChangePassword) {
     return (
-      <div className="app-container" style={{ maxWidth: '520px' }}>
+      <div className="app-container" key={user.id} style={{ maxWidth: '520px' }}>
+        {globalErrorBanner}
         <ChangePasswordScreen />
       </div>
     );
@@ -119,7 +148,8 @@ const MainContent: React.FC = () => {
   // 4. Role: STUDENT
   if (user.role === 'STUDENT') {
     return (
-      <div className="app-container">
+      <div className="app-container" key={user.id}>
+        {globalErrorBanner}
         <div className="main-content-scroll" style={{ flex: 1, overflowY: 'auto' }}>
           {studentTab === 'home' && (
             <StudentHomeScreen
@@ -137,7 +167,8 @@ const MainContent: React.FC = () => {
 
   // 5. Role: TEACHER or ADMIN
   return (
-    <div className="app-container">
+    <div className="app-container" key={user.id}>
+      {globalErrorBanner}
       {user.role === 'ADMIN' && (
         <div style={{ maxWidth: '1440px', margin: '8px auto', padding: '0 16px', width: '100%' }}>
           <button className="btn btn-secondary" onClick={() => setAdminTeachers(!adminTeachers)}>

@@ -110,7 +110,7 @@ export const PendingScreen: React.FC = () => {
         </button>
 
         <button
-          onClick={logout}
+          onClick={() => { void logout().catch(() => {}); }}
           className="btn btn-secondary"
           style={{ width: '100%' }}
         >
