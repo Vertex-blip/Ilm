@@ -21,7 +21,6 @@ export const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess })
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!photo) return setError('Шәкірттің фотосын таңдаңыз.');
     if (reinforcedJuz + needsRevisionJuz > memorizedJuz) {
       return setError('Пысық және пысық емес паралар саны жалпы білген парадан аспауы керек.');
     }
@@ -31,7 +30,7 @@ export const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess })
       const student = await studentApi.createStudent({
         fullName: fullName.trim(), groupCode, memorizedJuz, reinforcedJuz, needsRevisionJuz, targetYears,
       });
-      await studentApi.uploadPhoto(student.id, photo);
+      if (photo) await studentApi.uploadPhoto(student.id, photo);
       await onSuccess();
       onClose();
       setFullName('');
@@ -60,13 +59,13 @@ export const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess })
         </div>
         <div className="form-group">
           <label className="form-label">Фото (JPEG, PNG немесе WebP, 2 МБ-қа дейін)</label>
-          <input className="form-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} required />
+          <input className="form-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-          <div className="form-group"><label className="form-label">Білетіні, пара</label><input className="form-input" type="number" min={0} max={30} value={memorizedJuz} onChange={(e) => setMemorizedJuz(Number(e.target.value))} required /></div>
-          <div className="form-group"><label className="form-label">Пысық, пара</label><input className="form-input" type="number" min={0} max={30} value={reinforcedJuz} onChange={(e) => setReinforcedJuz(Number(e.target.value))} required /></div>
-          <div className="form-group"><label className="form-label">Пысық емес, пара</label><input className="form-input" type="number" min={0} max={30} value={needsRevisionJuz} onChange={(e) => setNeedsRevisionJuz(Number(e.target.value))} required /></div>
-          <div className="form-group"><label className="form-label">Бітіру мақсаты, жыл</label><input className="form-input" type="number" min={1} max={20} value={targetYears} onChange={(e) => setTargetYears(Number(e.target.value))} required /></div>
+          <div className="form-group"><label className="form-label">Білетіні, пара</label><input className="form-input" type="number" min={0} max={30} value={memorizedJuz} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setMemorizedJuz(Number(e.target.value))} required /></div>
+          <div className="form-group"><label className="form-label">Пысық, пара</label><input className="form-input" type="number" min={0} max={30} value={reinforcedJuz} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setReinforcedJuz(Number(e.target.value))} required /></div>
+          <div className="form-group"><label className="form-label">Пысық емес, пара</label><input className="form-input" type="number" min={0} max={30} value={needsRevisionJuz} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setNeedsRevisionJuz(Number(e.target.value))} required /></div>
+          <div className="form-group"><label className="form-label">Бітіру мақсаты, жыл</label><input className="form-input" type="number" min={1} max={20} value={targetYears} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setTargetYears(Number(e.target.value))} required /></div>
         </div>
         <div style={{ display: 'flex', gap: '10px', marginTop: '18px' }}>
           <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={onClose} disabled={saving}>Бас тарту</button>

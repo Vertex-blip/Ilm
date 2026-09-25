@@ -149,6 +149,7 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
               min={1}
               max={286}
               value={ayahFrom}
+              onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => setAyahFrom(Number(e.target.value))}
               required
             />
@@ -161,6 +162,7 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
               min={1}
               max={286}
               value={ayahTo}
+              onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => setAyahTo(Number(e.target.value))}
               required
             />
@@ -171,12 +173,12 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
           <div className="form-group">
             <label className="form-label">Қай беттен</label>
             <input type="number" className="form-input" min={1} max={604} value={pageFrom}
-              onChange={(e) => setPageFrom(Number(e.target.value))} required />
+              onFocus={(e) => e.currentTarget.select()} onChange={(e) => setPageFrom(Number(e.target.value))} required />
           </div>
           <div className="form-group">
             <label className="form-label">Қай бетке дейін</label>
             <input type="number" className="form-input" min={1} max={604} value={pageTo}
-              onChange={(e) => setPageTo(Number(e.target.value))} required />
+              onFocus={(e) => e.currentTarget.select()} onChange={(e) => setPageTo(Number(e.target.value))} required />
           </div>
         </div>
 
@@ -190,6 +192,7 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
             max={30}
             placeholder="1–30 аралығында"
             value={juz}
+            onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => setJuz(e.target.value)}
           />
         </div>

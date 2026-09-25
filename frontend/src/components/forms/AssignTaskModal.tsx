@@ -37,8 +37,8 @@ export const AssignTaskModal: React.FC<Props> = ({ isOpen, onClose, studentId, o
           </select>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-          <div className="form-group"><label className="form-label">{t.ayahFrom}</label><input className="form-input" type="number" min={1} max={604} value={pageFrom} onChange={(e) => setPageFrom(Number(e.target.value))} /></div>
-          <div className="form-group"><label className="form-label">{t.ayahTo}</label><input className="form-input" type="number" min={1} max={604} value={pageTo} onChange={(e) => setPageTo(Number(e.target.value))} /></div>
+          <div className="form-group"><label className="form-label">{t.ayahFrom}</label><input className="form-input" type="number" min={1} max={604} value={pageFrom} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setPageFrom(Number(e.target.value))} /></div>
+          <div className="form-group"><label className="form-label">{t.ayahTo}</label><input className="form-input" type="number" min={1} max={604} value={pageTo} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setPageTo(Number(e.target.value))} /></div>
         </div>
         <div className="form-group"><label className="form-label">{t.journalDateLabel}</label><input className="form-input" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required /></div>
         <div className="form-group"><label className="form-label">{t.noteOptional}</label><textarea className="form-input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></div>

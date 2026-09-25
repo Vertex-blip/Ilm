@@ -413,6 +413,7 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
                   max={604}
                   placeholder="Мәселен, 421"
                   value={pageFrom}
+                  onFocus={(e) => e.currentTarget.select()}
                   onChange={(e) => {
                     const val = e.target.value;
                     setPageFrom(val);
@@ -436,6 +437,7 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
                   max={604}
                   placeholder="Мәселен, 421 не 561"
                   value={pageTo}
+                  onFocus={(e) => e.currentTarget.select()}
                   onChange={(e) => setPageTo(e.target.value)}
                   required
                   style={{ fontSize: '15px', fontWeight: 600 }}

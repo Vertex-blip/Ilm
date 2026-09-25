@@ -58,21 +58,21 @@ export const EditStudentModal: React.FC<Props> = ({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
           <div className="form-group">
             <label className="form-label">Пысық, пара</label>
-            <input className="form-input" type="number" min={0} max={30} value={reinforcedJuz} onChange={(e) => setReinforcedJuz(Number(e.target.value))} required />
+            <input className="form-input" type="number" min={0} max={30} value={reinforcedJuz} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setReinforcedJuz(Number(e.target.value))} required />
           </div>
           <div className="form-group">
             <label className="form-label">Пысық емес, пара</label>
-            <input className="form-input" type="number" min={0} max={30} value={needsRevisionJuz} onChange={(e) => setNeedsRevisionJuz(Number(e.target.value))} required />
+            <input className="form-input" type="number" min={0} max={30} value={needsRevisionJuz} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setNeedsRevisionJuz(Number(e.target.value))} required />
           </div>
           <div className="form-group" style={{ gridColumn: '1 / -1' }}>
             <label className="form-label">Бітіру мақсаты, жыл</label>
-            <input className="form-input" type="number" min={1} max={20} value={targetYears} onChange={(e) => setTargetYears(Number(e.target.value))} required />
+            <input className="form-input" type="number" min={1} max={20} value={targetYears} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setTargetYears(Number(e.target.value))} required />
           </div>
         </div>
         <div className="form-group">
           <label className="form-label">{t.quranMemorizationProgress}</label>
           <input className="form-input" type="number" min={0} max={30} value={memorizedJuz}
-            onChange={(e) => setMemorizedJuz(Number(e.target.value))} required />
+            onFocus={(e) => e.currentTarget.select()} onChange={(e) => setMemorizedJuz(Number(e.target.value))} required />
           <span className="form-hint">{t.paraRemaining} {30 - memorizedJuz} {t.paraUnit}</span>
         </div>
         <div style={{ display: 'flex', gap: '10px', marginTop: '18px' }}>
