@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.Set;
+import java.util.List;
 
 final class ApiDtos {
     private ApiDtos() { }
@@ -73,4 +74,6 @@ final class ApiDtos {
                    Map<LessonStatus, Long> month) { }
     record OwnSummary(long progressEntries, Map<LessonStatus, Long> week,
                       Map<LessonStatus, Long> month) { }
+    record AiChatRequest(@NotBlank @Size(max = 4000) String message) { }
+    record AiChatResponse(String requestId, String answer, List<String> actions, String model) { }
 }

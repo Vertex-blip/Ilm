@@ -9,6 +9,7 @@ enum AccountStatus { PENDING, ACTIVE, BLOCKED }
 enum LessonStatus { COMPLETED, PARTIAL, NOT_COMPLETED, ABSENT }
 enum ProgressType { NEW_MEMORIZATION, REVISION }
 enum ProgressQuality { EXCELLENT, GOOD, NEEDS_WORK }
+enum StudyPlanStatus { ACTIVE, COMPLETED, CANCELLED }
 
 @MappedSuperclass
 abstract class TimedEntity {
@@ -114,6 +115,45 @@ class AuditLog {
     @Column(nullable = false) String action;
     @Column(name = "target_type") String targetType;
     @Column(name = "target_id") Long targetId;
+    @Column(name = "occurred_at", nullable = false) Instant occurredAt;
+    @PrePersist void occurred() { occurredAt = Instant.now(); }
+}
+
+@Entity @Table(name = "study_plans", schema = "medrese")
+class StudyPlan extends TimedEntity {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
+    @Column(name = "student_id", nullable = false) Long studentId;
+    @Enumerated(EnumType.STRING) @Column(name = "plan_type", nullable = false) ProgressType type;
+    @Column(name = "page_from", nullable = false) int pageFrom;
+    @Column(name = "page_to", nullable = false) int pageTo;
+    @Column(name = "start_date", nullable = false) LocalDate startDate;
+    @Column(name = "deadline", nullable = false) LocalDate deadline;
+    @Column(name = "rest_days", nullable = false) String restDays;
+    @Enumerated(EnumType.STRING) @Column(nullable = false) StudyPlanStatus status;
+    @Column(name = "created_by", nullable = false) Long createdBy;
+}
+
+@Entity @Table(name = "study_plan_items", schema = "medrese")
+class StudyPlanItem {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
+    @Column(name = "plan_id", nullable = false) Long planId;
+    @Column(name = "due_date", nullable = false) LocalDate dueDate;
+    @Column(name = "page_from", nullable = false) int pageFrom;
+    @Column(name = "page_to", nullable = false) int pageTo;
+    @Column(name = "task_id") Long taskId;
+    @Column(nullable = false) boolean completed;
+}
+
+@Entity @Table(name = "ai_action_audit", schema = "medrese")
+class AiActionAudit {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
+    @Column(name = "actor_id", nullable = false) Long actorId;
+    @Column(name = "request_id", nullable = false, length = 64) String requestId;
+    @Column(name = "tool_name", nullable = false, length = 80) String toolName;
+    @Column(name = "target_type", length = 30) String targetType;
+    @Column(name = "target_id") Long targetId;
+    @Column(nullable = false, length = 20) String status;
+    @Column(name = "result_summary", length = 1000) String resultSummary;
     @Column(name = "occurred_at", nullable = false) Instant occurredAt;
     @PrePersist void occurred() { occurredAt = Instant.now(); }
 }

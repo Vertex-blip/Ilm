@@ -60,6 +60,7 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/auth/change-password").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/teacher/groups").hasRole("TEACHER")
+                .requestMatchers(HttpMethod.POST, "/api/ai/chat").hasRole("TEACHER")
                 .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/students/me").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/students/me/lessons", "/api/students/me/quran-progress",
                         "/api/stats/me").hasRole("STUDENT")

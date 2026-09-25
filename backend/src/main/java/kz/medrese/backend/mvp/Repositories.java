@@ -61,8 +61,20 @@ interface NoteRepository extends JpaRepository<TeacherNote, Long> {
 
 interface TaskRepository extends JpaRepository<StudentTask, Long> {
     List<StudentTask> findByStudentIdOrderByDueDateDescIdDesc(Long studentId);
+    List<StudentTask> findByStudentIdAndCompletedFalseAndDueDateBeforeOrderByDueDateAsc(Long studentId, LocalDate date);
     void deleteByStudentId(Long studentId);
 }
+
+interface StudyPlanRepository extends JpaRepository<StudyPlan, Long> {
+    List<StudyPlan> findByStudentIdAndStatusOrderByCreatedAtDesc(Long studentId, StudyPlanStatus status);
+}
+
+interface StudyPlanItemRepository extends JpaRepository<StudyPlanItem, Long> {
+    List<StudyPlanItem> findByPlanIdOrderByDueDateAscIdAsc(Long planId);
+    void deleteByPlanId(Long planId);
+}
+
+interface AiActionAuditRepository extends JpaRepository<AiActionAudit, Long> { }
 
 interface AuditRepository extends JpaRepository<AuditLog, Long> {
     @Modifying
