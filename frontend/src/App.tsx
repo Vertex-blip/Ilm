@@ -22,6 +22,7 @@ import { StudentsListScreen } from './screens/teacher/StudentsListScreen';
 import { StudentProfileScreen } from './screens/teacher/StudentProfileScreen';
 import { TeacherQuranScreen } from './screens/teacher/TeacherQuranScreen';
 import { StatisticsScreen } from './screens/teacher/StatisticsScreen';
+import { IlmAiScreen } from './screens/teacher/IlmAiScreen';
 
 // Student Screens
 import { StudentHomeScreen } from './screens/student/StudentHomeScreen';
@@ -195,6 +196,8 @@ const MainContent: React.FC = () => {
             )}
 
             {teacherTab === 'stats' && <StatisticsScreen />}
+
+            {teacherTab === 'ai' && <IlmAiScreen assignedGroups={user.role === 'ADMIN' ? ['GROUP_1', 'GROUP_2'] : assignedGroups} />}
 
             {teacherTab === 'profile' && <ProfileScreen />}
           </>

@@ -1,9 +1,9 @@
 import React from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
-import { IconHome, IconUsers, IconChart, IconUser, IconBook } from './Icons';
+import { IconHome, IconUsers, IconChart, IconUser, IconBook, IconMessage } from './Icons';
 
-export type ActiveTab = 'home' | 'students' | 'stats' | 'profile' | 'lessons' | 'quran';
+export type ActiveTab = 'home' | 'students' | 'stats' | 'ai' | 'profile' | 'lessons' | 'quran';
 
 interface BottomNavProps {
   activeTab: ActiveTab;
@@ -20,6 +20,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
     { id: 'home', label: t.home, icon: <IconHome size={22} /> },
     { id: 'students', label: t.students, icon: <IconUsers size={22} /> },
     { id: 'stats', label: t.stats, icon: <IconChart size={22} /> },
+    ...(user?.role === 'TEACHER' ? [{ id: 'ai' as ActiveTab, label: t.ilmAi, icon: <IconMessage size={22} /> }] : []),
     { id: 'profile', label: t.profile, icon: <IconUser size={22} /> },
   ];
 

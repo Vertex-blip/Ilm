@@ -71,6 +71,18 @@ class AiToolRegistry {
         );
     }
 
+    List<Map<String, Object>> definitions(boolean readOnly) {
+        if (!readOnly) return definitions();
+        return definitions().stream().filter(tool -> {
+            @SuppressWarnings("unchecked") Map<String, Object> function = (Map<String, Object>) tool.get("function");
+            return !isMutation((String) function.get("name"));
+        }).toList();
+    }
+
+    boolean isMutation(String name) {
+        return Set.of("create_study_plan", "reschedule_study_plan", "assign_tasks").contains(name);
+    }
+
     @Transactional
     Object execute(String name, String rawArguments, String requestId) {
         User actor = auth.current();

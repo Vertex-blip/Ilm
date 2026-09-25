@@ -430,6 +430,10 @@ class MvpIntegrationTests {
                         + "\"startDate\":\"2026-09-21\",\"deadline\":\"2026-09-27\",\"restDays\":[\"FRIDAY\"],\"assignTasks\":true}", requestId);
         assertThat(memorization.get("pages")).isEqualTo(10);
         assertThat(tasks.findByStudentIdOrderByDueDateDescIdDesc(student.id)).hasSize(6);
+        mvc.perform(get("/api/students/me/tasks").with(user(student.email).roles("STUDENT")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$[0].studentId").value(student.id));
+        authenticateTeacher();
 
         @SuppressWarnings("unchecked") Map<String,Object> revision = (Map<String,Object>) aiTools.execute("create_study_plan",
                 "{\"studentId\":" + student.id + ",\"type\":\"REVISION\",\"pageFrom\":201,\"pageTo\":220,"

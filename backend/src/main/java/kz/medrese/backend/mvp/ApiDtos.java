@@ -74,6 +74,6 @@ final class ApiDtos {
                    Map<LessonStatus, Long> month) { }
     record OwnSummary(long progressEntries, Map<LessonStatus, Long> week,
                       Map<LessonStatus, Long> month) { }
-    record AiChatRequest(@NotBlank @Size(max = 4000) String message) { }
+    record AiChatRequest(@NotBlank @Size(max = 4000) String message, boolean previewOnly) { }
     record AiChatResponse(String requestId, String answer, List<String> actions, String model) { }
 }

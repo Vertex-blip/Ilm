@@ -53,7 +53,7 @@ class IlmAiService {
         conversation.add(Map.of("role", "user", "content", message));
         List<String> actions = new ArrayList<>();
         for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
-            Map<String, Object> assistant = provider.complete(conversation, tools.definitions());
+            Map<String, Object> assistant = provider.complete(conversation, tools.definitions(input.previewOnly()));
             conversation.add(new LinkedHashMap<>(assistant));
             Object callsValue = assistant.get("tool_calls");
             if (!(callsValue instanceof List<?> calls) || calls.isEmpty()) {
@@ -66,6 +66,9 @@ class IlmAiService {
                 @SuppressWarnings("unchecked") Map<String, Object> function = (Map<String, Object>) call.get("function");
                 if (function == null || !(function.get("name") instanceof String name)) throw ApiFailure.unavailable("Invalid AI response");
                 String arguments = function.get("arguments") instanceof String raw ? raw : "{}";
+                if (input.previewOnly() && tools.isMutation(name)) {
+                    throw ApiFailure.invalid("A preview cannot change data");
+                }
                 Object result = tools.execute(name, arguments, requestId);
                 actions.add(name);
                 Map<String, Object> toolMessage = new LinkedHashMap<>();

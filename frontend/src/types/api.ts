@@ -166,3 +166,10 @@ export interface ApiErrorResponse {
   error: string;
   message: string;
 }
+
+export interface AiChatResponse {
+  requestId: string;
+  answer: string;
+  actions: string[];
+  model: string;
+}

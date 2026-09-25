@@ -62,7 +62,7 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/teacher/groups").hasRole("TEACHER")
                 .requestMatchers(HttpMethod.POST, "/api/ai/chat").hasRole("TEACHER")
                 .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/students/me").authenticated()
-                .requestMatchers(HttpMethod.GET, "/api/students/me/lessons", "/api/students/me/quran-progress",
+                .requestMatchers(HttpMethod.GET, "/api/students/me/lessons", "/api/students/me/quran-progress", "/api/students/me/tasks",
                         "/api/stats/me").hasRole("STUDENT")
                 .requestMatchers(HttpMethod.GET, "/api/students", "/api/students/**", "/api/stats").hasAnyRole("TEACHER", "ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/students/**").hasAnyRole("TEACHER", "ADMIN")

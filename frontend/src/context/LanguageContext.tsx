@@ -56,6 +56,7 @@ interface Translations {
   profile: string;
   lessons: string;
   quran: string;
+  ilmAi: string;
 
   // Common
   todayResults: string;
@@ -302,6 +303,7 @@ const translations: Record<Language, Translations> = {
     profile: 'Профиль',
     lessons: 'Сабақтар',
     quran: 'Құран',
+    ilmAi: 'ILM AI',
 
     // Common
     todayResults: 'Бүгінгі нәтижелер',
@@ -546,6 +548,7 @@ const translations: Record<Language, Translations> = {
     profile: 'Профиль',
     lessons: 'Уроки',
     quran: 'Коран',
+    ilmAi: 'ILM AI',
 
     // Common
     todayResults: 'Результаты за сегодня',
