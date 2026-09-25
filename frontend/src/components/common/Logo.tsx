@@ -1,42 +1,77 @@
 import React from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { IconIlmDome } from './Icons';
 
 interface LogoProps {
-  size?: 'small' | 'medium' | 'large' | 'sidebar';
+  size?: 'small' | 'medium' | 'large';
   showSubtitle?: boolean;
-  inverted?: boolean;
-  color?: string;
+  variant?: 'auto' | 'full' | 'emblem';
   style?: React.CSSProperties;
 }
 
 export const Logo: React.FC<LogoProps> = ({
   size = 'medium',
   showSubtitle = true,
-  inverted = false,
-  color,
+  variant = 'auto',
   style,
 }) => {
   const { t } = useLanguage();
 
-  const primaryColor = color || (inverted ? '#FFFFFF' : 'var(--color-primary, #134E3F)');
-  const subtitleColor = inverted ? 'rgba(255, 255, 255, 0.75)' : 'var(--color-text-secondary, #6B7280)';
+  // If variant is explicitly full, or if showSubtitle is true and variant is auto:
+  // Use the official high-resolution ILM brand logo
+  const useFullLogo = variant === 'full' || (variant === 'auto' && showSubtitle);
 
-  const domeSizes = {
-    small: 26,
-    medium: 38,
-    large: 54,
-    sidebar: 42,
+  if (useFullLogo) {
+    const widths = {
+      small: 120,
+      medium: 165,
+      large: 210,
+    };
+    const targetWidth = widths[size];
+
+    return (
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          textAlign: 'center',
+          ...style,
+        }}
+      >
+        <img
+          src="/ilm-logo.png"
+          alt={`ILM — ${t.appSubtitle}`}
+          width={targetWidth}
+          height={targetWidth}
+          style={{
+            maxWidth: '85vw',
+            height: 'auto',
+            width: `${targetWidth}px`,
+            display: 'block',
+            objectFit: 'contain',
+            userSelect: 'none',
+          }}
+          loading="eager"
+        />
+      </div>
+    );
+  }
+
+  // Emblem + Serif Title (used when showSubtitle is false or variant is emblem)
+  const emblemSizes = {
+    small: 34,
+    medium: 52,
+    large: 72,
   };
 
   const titleSizes = {
-    small: '17px',
-    medium: '22px',
-    large: '28px',
-    sidebar: '22px',
+    small: '18px',
+    medium: '24px',
+    large: '30px',
   };
 
-  const domeSize = domeSizes[size];
+  const emblemSize = emblemSizes[size];
 
   return (
     <div
@@ -49,17 +84,29 @@ export const Logo: React.FC<LogoProps> = ({
         ...style,
       }}
     >
-      <IconIlmDome size={domeSize} color={primaryColor} />
+      <img
+        src="/ilm-emblem.png"
+        alt="ILM"
+        width={emblemSize}
+        height={emblemSize}
+        style={{
+          width: `${emblemSize}px`,
+          height: `${emblemSize}px`,
+          display: 'block',
+          objectFit: 'contain',
+          marginBottom: '6px',
+          userSelect: 'none',
+        }}
+        loading="eager"
+      />
       <h1
         className="brand-title"
         style={{
-          fontFamily: 'var(--font-serif)',
           fontSize: titleSizes[size],
-          margin: `${size === 'small' ? '2px' : '4px'} 0 0 0`,
-          color: primaryColor,
-          letterSpacing: '0.14em',
+          margin: 0,
+          color: 'var(--color-primary)',
+          letterSpacing: '0.12em',
           fontWeight: 700,
-          lineHeight: 1.15,
         }}
       >
         ILM
@@ -67,15 +114,14 @@ export const Logo: React.FC<LogoProps> = ({
       {showSubtitle && (
         <p
           style={{
-            fontSize: size === 'large' ? '13px' : '11.5px',
-            color: subtitleColor,
+            fontSize: size === 'large' ? '13.5px' : '12px',
+            color: 'var(--color-text-secondary)',
             fontWeight: 500,
             marginTop: '4px',
-            marginBottom: 0,
             letterSpacing: '0.02em',
           }}
         >
-          {t.appSubtitle || 'Медресе білім басқару жүйесі'}
+          {t.appSubtitle}
         </p>
       )}
     </div>
