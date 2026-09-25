@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Modal } from '../common/Modal';
 import { studentApi } from '../../api/students';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface ChangeGroupModalProps {
   isOpen: boolean;
@@ -21,6 +22,7 @@ export const ChangeGroupModal: React.FC<ChangeGroupModalProps> = ({
   currentGroup,
   onSuccess,
 }) => {
+  const { t } = useLanguage();
   const [selectedGroup, setSelectedGroup] = useState<'GROUP_1' | 'GROUP_2'>(
     currentGroup || 'GROUP_1'
   );
@@ -41,7 +43,7 @@ export const ChangeGroupModal: React.FC<ChangeGroupModalProps> = ({
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Топты өзгерту мүмкін болмады';
+      const msg = err instanceof Error ? err.message : t.errorGeneric;
       setError(msg);
     } finally {
       setIsSubmitting(false);
@@ -52,10 +54,10 @@ export const ChangeGroupModal: React.FC<ChangeGroupModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={isPending ? 'Студентті топқа қосу' : 'Топты өзгерту'}
+      title={isPending ? t.approve : t.changeGroup}
     >
       <div style={{ marginBottom: '14px', fontSize: '14px', color: 'var(--color-text-secondary)' }}>
-        Студент: <strong>{studentName}</strong>
+        {t.studentLabel}: <strong>{studentName}</strong>
       </div>
 
       {error && (
@@ -75,7 +77,7 @@ export const ChangeGroupModal: React.FC<ChangeGroupModalProps> = ({
 
       <form onSubmit={handleSubmit}>
         <div className="form-group">
-          <label className="form-label">Тағайындалатын топ:</label>
+          <label className="form-label">{t.selectGroup}:</label>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
             <button
               type="button"
@@ -103,7 +105,7 @@ export const ChangeGroupModal: React.FC<ChangeGroupModalProps> = ({
             className="btn btn-secondary"
             style={{ flex: 1 }}
           >
-            Болдырмау
+            {t.cancel}
           </button>
           <button
             type="submit"
@@ -111,7 +113,7 @@ export const ChangeGroupModal: React.FC<ChangeGroupModalProps> = ({
             className="btn btn-primary"
             style={{ flex: 2 }}
           >
-            {isSubmitting ? 'Сақталуда...' : isPending ? 'Растау' : 'Сақтау'}
+            {isSubmitting ? t.loading : isPending ? t.approveButton : t.save}
           </button>
         </div>
       </form>

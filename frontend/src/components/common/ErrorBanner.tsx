@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 import { IconCross } from './Icons';
 
 interface ErrorBannerProps {
@@ -9,11 +10,14 @@ interface ErrorBannerProps {
 }
 
 export const ErrorBanner: React.FC<ErrorBannerProps> = ({
-  title = 'Қате орын алды',
+  title,
   message,
   onDismiss,
   onRetry,
 }) => {
+  const { t } = useLanguage();
+  const displayTitle = title ?? t.errorGeneric;
+
   return (
     <div
       style={{
@@ -30,7 +34,7 @@ export const ErrorBanner: React.FC<ErrorBannerProps> = ({
       role="alert"
     >
       <div style={{ flex: 1 }}>
-        {title && (
+        {displayTitle && (
           <div
             style={{
               fontSize: '13.5px',
@@ -39,7 +43,7 @@ export const ErrorBanner: React.FC<ErrorBannerProps> = ({
               marginBottom: '2px',
             }}
           >
-            {title}
+            {displayTitle}
           </div>
         )}
         <div style={{ fontSize: '13px', color: '#991B1B', lineHeight: 1.4 }}>
@@ -60,7 +64,7 @@ export const ErrorBanner: React.FC<ErrorBannerProps> = ({
               cursor: 'pointer',
             }}
           >
-            Қайта көру
+            {t.refreshStatus}
           </button>
         )}
       </div>

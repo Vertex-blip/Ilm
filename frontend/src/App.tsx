@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { LanguageProvider } from './context/LanguageContext';
+import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { initTelegramApp, setTelegramBackButton } from './telegram/webapp';
 import { LoadingSpinner } from './components/common/LoadingSpinner';
 import { BottomNav } from './components/common/BottomNav';
@@ -39,6 +39,7 @@ type TeacherSubScreen =
 
 const MainContent: React.FC = () => {
   const { user, isLoading } = useAuth();
+  const { t } = useLanguage();
 
   // Auth flow state
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -71,7 +72,7 @@ const MainContent: React.FC = () => {
   if (isLoading) {
     return (
       <div className="app-container" style={{ justifyContent: 'center', alignItems: 'center' }}>
-        <LoadingSpinner message="ILM жүйесі жүктелуде..." fullScreen={true} />
+        <LoadingSpinner message={t.loading} fullScreen={true} />
       </div>
     );
   }
@@ -130,7 +131,7 @@ const MainContent: React.FC = () => {
   // 5. Role: TEACHER or ADMIN
   return (
     <div className="app-container">
-      {user.role === 'ADMIN' && <button className="btn btn-secondary" onClick={() => setAdminTeachers(!adminTeachers)}>{adminTeachers ? 'Басты бет' : 'Ұстаздарды басқару'}</button>}
+      {user.role === 'ADMIN' && <button className="btn btn-secondary" onClick={() => setAdminTeachers(!adminTeachers)}>{adminTeachers ? t.home : t.teachersTitle}</button>}
       <div style={{ flex: 1, overflowY: 'auto' }}>
         {adminTeachers && user.role === 'ADMIN' ? <TeachersScreen /> : <>
         {/* Subscreens take precedence */}

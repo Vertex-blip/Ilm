@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface LoadingSpinnerProps {
   message?: string;
@@ -6,9 +7,12 @@ interface LoadingSpinnerProps {
 }
 
 export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
-  message = 'Жүктелуде...',
+  message,
   fullScreen = false,
 }) => {
+  const { t } = useLanguage();
+  const displayMessage = message ?? t.loading;
+
   if (fullScreen) {
     return (
       <div
@@ -24,7 +28,7 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
       >
         <img
           src="/ilm-logo.png"
-          alt="ILM — Медресе білім басқару жүйесі"
+          alt={t.appSubtitle}
           width={170}
           height={170}
           style={{
@@ -50,7 +54,7 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
           }}
         />
 
-        {message && (
+        {displayMessage && (
           <p
             style={{
               fontSize: '13.5px',
@@ -60,7 +64,7 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
               letterSpacing: '0.01em',
             }}
           >
-            {message}
+            {displayMessage}
           </p>
         )}
 
@@ -94,9 +98,9 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
           animation: 'ilm-spin 0.8s linear infinite',
         }}
       />
-      {message && (
+      {displayMessage && (
         <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', margin: 0 }}>
-          {message}
+          {displayMessage}
         </p>
       )}
       <style>{`

@@ -1,5 +1,6 @@
 import React from 'react';
 import type { LessonStatus } from '../../types/api';
+import { useLanguage } from '../../context/LanguageContext';
 import { IconCheck, IconDash, IconCross } from './Icons';
 
 interface StatusBadgeProps {
@@ -13,11 +14,12 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   size = 'medium',
   showText = true,
 }) => {
+  const { t } = useLanguage();
+
   const configs: Record<
     LessonStatus,
     {
-      labelKz: string;
-      labelRu: string;
+      label: string;
       bg: string;
       color: string;
       border: string;
@@ -25,32 +27,28 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
     }
   > = {
     COMPLETED: {
-      labelKz: 'Толық',
-      labelRu: 'Присутствовал',
+      label: t.completed,
       bg: 'var(--color-status-completed-bg)',
       color: 'var(--color-status-completed)',
       border: 'var(--color-status-completed-border)',
       icon: <IconCheck size={size === 'small' ? 12 : 14} color="var(--color-status-completed)" />,
     },
     PARTIAL: {
-      labelKz: 'Жартылай',
-      labelRu: 'Частично',
+      label: t.partial,
       bg: 'var(--color-status-partial-bg)',
       color: 'var(--color-status-partial)',
       border: 'var(--color-status-partial-border)',
       icon: <IconDash size={size === 'small' ? 12 : 14} color="var(--color-status-partial)" />,
     },
     NOT_COMPLETED: {
-      labelKz: 'Орындамады',
-      labelRu: 'Не выполнил',
+      label: t.notCompleted,
       bg: 'var(--color-status-not-completed-bg)',
       color: 'var(--color-status-not-completed)',
       border: 'var(--color-status-not-completed-border)',
       icon: <IconDash size={size === 'small' ? 12 : 14} color="var(--color-status-not-completed)" />,
     },
     ABSENT: {
-      labelKz: 'Қатыспады',
-      labelRu: 'Отсутствовал',
+      label: t.absent,
       bg: 'var(--color-status-absent-bg)',
       color: 'var(--color-status-absent)',
       border: 'var(--color-status-absent-border)',
@@ -75,10 +73,10 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
         fontWeight: 600,
         whiteSpace: 'nowrap',
       }}
-      title={config.labelKz}
+      title={config.label}
     >
       {config.icon}
-      {showText && <span>{config.labelKz}</span>}
+      {showText && <span>{config.label}</span>}
     </span>
   );
 };

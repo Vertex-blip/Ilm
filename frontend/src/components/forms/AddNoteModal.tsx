@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Modal } from '../common/Modal';
 import { learningApi } from '../../api/learning';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface AddNoteModalProps {
   isOpen: boolean;
@@ -17,6 +18,7 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
   studentName,
   onSuccess,
 }) => {
+  const { t } = useLanguage();
   const [text, setText] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +35,7 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Ескертпе сақталмады';
+      const msg = err instanceof Error ? err.message : t.errorGeneric;
       setError(msg);
     } finally {
       setIsSubmitting(false);
@@ -41,9 +43,9 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Ұстаз ескертпесі">
+    <Modal isOpen={isOpen} onClose={onClose} title={t.addNoteTitle}>
       <div style={{ marginBottom: '12px', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-        Студент: <strong>{studentName}</strong>
+        {t.studentLabel}: <strong>{studentName}</strong>
       </div>
 
       <div
@@ -57,7 +59,7 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
           marginBottom: '14px',
         }}
       >
-        🔒 Бұл ескертпе тек ұстаздар мен әкімшілікке көрінеді. Студент бұл жазбаны көре алмайды.
+        {t.lockedTeacherNote}
       </div>
 
       {error && (
@@ -77,11 +79,11 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
 
       <form onSubmit={handleSubmit}>
         <div className="form-group">
-          <label className="form-label">Ескертпе мәтіні</label>
+          <label className="form-label">{t.notesTab}</label>
           <textarea
             className="form-input"
             rows={4}
-            placeholder="Студенттің оқу үлгерімі, тәртібі немесе назар аударатын тұстары туралы жазыңыз..."
+            placeholder={t.noteOptional}
             value={text}
             onChange={(e) => setText(e.target.value)}
             required
@@ -96,7 +98,7 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
             className="btn btn-secondary"
             style={{ flex: 1 }}
           >
-            Болдырмау
+            {t.cancel}
           </button>
           <button
             type="submit"
@@ -104,7 +106,7 @@ export const AddNoteModal: React.FC<AddNoteModalProps> = ({
             className="btn btn-primary"
             style={{ flex: 2 }}
           >
-            {isSubmitting ? 'Сақталуда...' : 'Ескертпені сақтау'}
+            {isSubmitting ? t.loading : t.save}
           </button>
         </div>
       </form>
