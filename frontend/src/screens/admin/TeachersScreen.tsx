@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { adminApi, type GroupCode } from '../../api/admin';
+import { useLanguage } from '../../context/LanguageContext';
 import type { UserView } from '../../types/api';
 
 export const TeachersScreen: React.FC = () => {
+  const { t } = useLanguage();
   const [teachers, setTeachers] = useState<UserView[]>([]);
   const [editing, setEditing] = useState<number | null>(null);
   const [username, setUsername] = useState('');
@@ -25,21 +27,21 @@ export const TeachersScreen: React.FC = () => {
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   };
   const toggleGroup = (code: GroupCode) => setGroupCodes(groupCodes.includes(code) ? groupCodes.filter(c => c !== code) : [...groupCodes, code]);
-  return <div style={{ padding: 16 }}><h2>Ұстаздар</h2>
+  return <div style={{ padding: 16 }}><h2>{t.teachersTitle}</h2>
     {error && <p role="alert">{error}</p>}
     <form onSubmit={submit} className="card" style={{ padding: 16, display: 'grid', gap: 10 }}>
-      <h3>{editing ? 'Ұстазды өңдеу' : 'Ұстаз қосу'}</h3>
+      <h3>{editing ? t.editTeacher : t.addTeacher}</h3>
       <label>Username<input className="form-input" value={username} onChange={e => setUsername(e.target.value)} required /></label>
-      <label>ФИО<input className="form-input" value={fullName} onChange={e => setFullName(e.target.value)} required /></label>
-      {!editing && <label>Уақытша құпиясөз<input className="form-input" type="password" minLength={12} value={temporaryPassword} onChange={e => setTemporaryPassword(e.target.value)} required /></label>}
+      <label>{t.fioLabel}<input className="form-input" value={fullName} onChange={e => setFullName(e.target.value)} required /></label>
+      {!editing && <label>{t.tempPasswordLabel}<input className="form-input" type="password" minLength={12} value={temporaryPassword} onChange={e => setTemporaryPassword(e.target.value)} required /></label>}
       {(['GROUP_1', 'GROUP_2'] as GroupCode[]).map(code => <label key={code}><input type="checkbox" checked={groupCodes.includes(code)} onChange={() => toggleGroup(code)} /> {code}</label>)}
-      <button className="btn btn-primary">Сақтау</button>
-      {editing && <button type="button" className="btn btn-secondary" onClick={() => { setEditing(null); setUsername(''); setFullName(''); setGroupCodes([]); }}>Бас тарту</button>}
+      <button className="btn btn-primary">{t.save}</button>
+      {editing && <button type="button" className="btn btn-secondary" onClick={() => { setEditing(null); setUsername(''); setFullName(''); setGroupCodes([]); }}>{t.cancelEdit}</button>}
     </form>
-    {teachers.map(t => <div key={t.id} className="card" style={{ padding: 16, marginTop: 12 }}>
-      <strong>{t.fullName}</strong><div>{t.email} · {t.status}</div>
-      <button className="btn btn-secondary" onClick={() => startEdit(t)}>Өңдеу</button>{' '}
-      <button className="btn btn-secondary" onClick={async () => { try { await adminApi.status(t.id, t.status === 'BLOCKED' ? 'ACTIVE' : 'BLOCKED'); await reload(); } catch (e) { setError(String(e)); } }}>{t.status === 'BLOCKED' ? 'Белсендіру' : 'Бұғаттау'}</button>
+    {teachers.map(teacher => <div key={teacher.id} className="card" style={{ padding: 16, marginTop: 12 }}>
+      <strong>{teacher.fullName}</strong><div>{teacher.email} · {teacher.status}</div>
+      <button className="btn btn-secondary" onClick={() => startEdit(teacher)}>{t.edit}</button>{' '}
+      <button className="btn btn-secondary" onClick={async () => { try { await adminApi.status(teacher.id, teacher.status === 'BLOCKED' ? 'ACTIVE' : 'BLOCKED'); await reload(); } catch (e) { setError(String(e)); } }}>{teacher.status === 'BLOCKED' ? t.activateBtn : t.blockBtn}</button>
     </div>)}
   </div>;
 };

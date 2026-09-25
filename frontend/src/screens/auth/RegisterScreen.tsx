@@ -25,22 +25,22 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onSwitchToLogin 
     setValidationError(null);
 
     if (fullName.trim().length < 2) {
-      setValidationError('Толық аты-жөніңізді енгізіңіз (кемінде 2 әріп)');
+      setValidationError(t.validationFullName);
       return;
     }
 
     if (!email.includes('@') || !email.includes('.')) {
-      setValidationError('Жарамды электронды пошта енгізіңіз (мысалы: student@ilm.kz)');
+      setValidationError(t.validationEmail);
       return;
     }
 
     if (password.length < 12) {
-      setValidationError('Құпия сөз ұзындығы кемінде 12 таңба болуы шарт');
+      setValidationError(t.validationPasswordLength);
       return;
     }
 
     if (password !== confirmPassword) {
-      setValidationError('Енгізілген құпия сөздер сәйкес келмейді');
+      setValidationError(t.validationPasswordMatch);
       return;
     }
 
@@ -93,10 +93,10 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onSwitchToLogin 
 
         <div style={{ textAlign: 'center', marginTop: '10px', marginBottom: '20px' }}>
           <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
-            Студентті тіркеу
+            {t.registerTitle}
           </h2>
           <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginTop: '4px' }}>
-            ILM білім беру жүйесіне қосылу
+            {t.registerSubtitle}
           </p>
         </div>
 
@@ -116,7 +116,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onSwitchToLogin 
             <input
               type="text"
               className="form-input"
-              placeholder="Мысалы: Нұрсұлтан Нұралыұлы"
+              placeholder={t.fullNamePlaceholder}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               required
@@ -135,7 +135,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onSwitchToLogin 
               autoComplete="username"
             />
             <span className="form-hint">
-              Кіру үшін қолданылатын пошта адресіңіз
+              {t.emailHint}
             </span>
           </div>
 
@@ -144,14 +144,14 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onSwitchToLogin 
             <input
               type="password"
               className="form-input"
-              placeholder="Кемінде 12 таңба"
+              placeholder={t.passwordPlaceholder}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               autoComplete="new-password"
             />
             <span className="form-hint">
-              Қауіпсіздік талабы: кемінде 12 әріп, сан немесе таңба
+              {t.passwordHint}
             </span>
           </div>
 
@@ -160,7 +160,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onSwitchToLogin 
             <input
               type="password"
               className="form-input"
-              placeholder="Құпия сөзді қайталаңыз"
+              placeholder={t.confirmPasswordPlaceholder}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required

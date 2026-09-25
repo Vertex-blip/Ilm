@@ -25,7 +25,7 @@ export const StudentQuranScreen: React.FC = () => {
         if (mounted) setEntries(data);
       } catch (err: unknown) {
         if (mounted) {
-          const msg = err instanceof Error ? err.message : 'Құран прогресі жүктелмеді';
+          const msg = err instanceof Error ? err.message : t.quranLoadError;
           setError(msg);
         }
       } finally {
@@ -105,7 +105,7 @@ export const StudentQuranScreen: React.FC = () => {
               {progressPercent}%
             </span>
             <span style={{ fontSize: '13px', color: 'var(--color-text-muted)', fontWeight: 600 }}>
-              {distinctSurahs} / 114 сүре
+              {distinctSurahs} / 114 {t.surahCount}
             </span>
           </div>
 
@@ -139,7 +139,7 @@ export const StudentQuranScreen: React.FC = () => {
         </div>
 
         {isLoading ? (
-          <LoadingSpinner message="Құран жазбалары жүктелуде..." />
+          <LoadingSpinner message={t.quranLoadingMsg} />
         ) : entries.length === 0 ? (
           <div
             style={{
@@ -151,24 +151,24 @@ export const StudentQuranScreen: React.FC = () => {
               border: '1px solid var(--color-border)',
             }}
           >
-            Құран жазбалары әзірге енгізілмеген
+            {t.quranRecordsEmpty}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {entries.map((entry) => {
               const qualityMap: Record<string, { label: string; bg: string; color: string }> = {
                 EXCELLENT: {
-                  label: 'Өте жақсы',
+                  label: t.qualityExcellent,
                   bg: 'var(--color-status-completed-bg)',
                   color: 'var(--color-status-completed)',
                 },
                 GOOD: {
-                  label: 'Жақсы',
+                  label: t.qualityGood,
                   bg: 'var(--color-primary-light)',
                   color: 'var(--color-primary)',
                 },
                 NEEDS_WORK: {
-                  label: 'Қайталау',
+                  label: t.qualityRevision,
                   bg: 'var(--color-status-partial-bg)',
                   color: 'var(--color-status-partial)',
                 },
@@ -210,7 +210,7 @@ export const StudentQuranScreen: React.FC = () => {
                       marginBottom: '4px',
                     }}
                   >
-                    📖 {formatSurahName(entry.surah)} ({entry.ayahFrom}–{entry.ayahTo} аят)
+                    📖 {formatSurahName(entry.surah)} ({entry.ayahFrom}–{entry.ayahTo} {t.ayahUnit})
                   </div>
 
                   <div
@@ -230,9 +230,9 @@ export const StudentQuranScreen: React.FC = () => {
                         border: '1px solid var(--color-border)',
                       }}
                     >
-                      {entry.type === 'NEW_MEMORIZATION' ? 'Жаңа жаттау' : 'Қайталау'}
+                      {entry.type === 'NEW_MEMORIZATION' ? t.newMemorization : t.revision}
                     </span>
-                    {entry.juz && <span>{entry.juz}-пара</span>}
+                    {entry.juz && <span>{entry.juz}-{t.juz}</span>}
                   </div>
 
                   {entry.note && (

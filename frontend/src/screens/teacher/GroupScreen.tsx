@@ -20,7 +20,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
   onBack,
   onSelectStudent,
 }) => {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
 
   // Date selection in YYYY-MM-DD
   const [selectedDate, setSelectedDate] = useState<string>(() => {
@@ -62,7 +62,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
       );
       setLessonStatuses(statusMap);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Деректер жүктелмеді';
+      const msg = err instanceof Error ? err.message : t.groupLoadError;
       setError(msg);
     } finally {
       setIsLoading(false);
@@ -92,7 +92,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
         }
         return next;
       });
-      const msg = err instanceof Error ? err.message : 'Сабақ мәртебесі сақталмады';
+      const msg = err instanceof Error ? err.message : t.lessonSaveError;
       setError(msg);
     }
   };
@@ -109,7 +109,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
     try {
       await Promise.all(promises);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Кейбір сабақтар сақталмады';
+      const msg = err instanceof Error ? err.message : t.batchSaveError;
       setError(msg);
     }
   };
@@ -131,7 +131,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
     <div style={{ paddingBottom: '32px' }}>
       <Header
         title={groupCode}
-        subtitle={`${students.length} студент`}
+        subtitle={`${students.length} ${t.studentCount}`}
         onBack={onBack}
       />
 
@@ -185,7 +185,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
           >
             <input
               type="text"
-              placeholder="Студентті іздеу..."
+              placeholder={t.searchStudentShort}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{
@@ -207,10 +207,10 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
                 borderRadius: 'var(--radius-sm)',
                 gap: '4px',
               }}
-              title="Барлық студентке 'Толық' қою"
+              title={t.markAllCompleted}
             >
               <IconCheck size={14} color="var(--color-status-completed)" />
-              <span>Барлығы қатысты</span>
+              <span>{t.allAttended}</span>
             </button>
           </div>
         )}
@@ -228,13 +228,13 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
             borderBottom: '1px solid var(--color-border)',
           }}
         >
-          <span>Студент</span>
-          <span>Бүгінгі сабақ</span>
+          <span>{t.studentLabel}</span>
+          <span>{t.todayLessonLabel}</span>
         </div>
 
         {/* Loading / List Content */}
         {isLoading ? (
-          <LoadingSpinner message="Студенттер тізімі жүктелуде..." />
+          <LoadingSpinner message={t.groupStudentsLoadingMsg} />
         ) : visibleStudents.length === 0 ? (
           <div
             style={{
@@ -244,8 +244,8 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
             }}
           >
             {students.length === 0
-              ? 'Бұл топта әзірге белсенді студенттер жоқ'
-              : 'Сәйкес келетін студент табылмады'}
+              ? t.groupNoActiveStudents
+              : t.groupNoMatchingStudents}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px' }}>

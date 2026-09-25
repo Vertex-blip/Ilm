@@ -44,7 +44,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
         if (mounted) setStats(data);
       } catch (err: unknown) {
         if (mounted) {
-          const message = err instanceof Error ? err.message : 'Статистика жүктелмеді';
+          const message = err instanceof Error ? err.message : t.statLoadError;
           setError(message);
         }
       } finally {
@@ -98,7 +98,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
           </div>
 
           {isLoading ? (
-            <LoadingSpinner message="Деректер жүктелуде..." />
+            <LoadingSpinner message={t.dataLoadingMsg} />
           ) : (
             <div
               style={{
@@ -353,7 +353,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                 <div>
                   <div style={{ fontSize: '16px', fontWeight: 600 }}>GROUP_1</div>
                   <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-                    {group1Count} студент
+                    {group1Count} {t.studentCount}
                   </div>
                 </div>
               </div>
@@ -392,7 +392,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                 <div>
                   <div style={{ fontSize: '16px', fontWeight: 600 }}>GROUP_2</div>
                   <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-                    {group2Count} студент
+                    {group2Count} {t.studentCount}
                   </div>
                 </div>
               </div>

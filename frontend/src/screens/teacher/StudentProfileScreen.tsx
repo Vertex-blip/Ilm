@@ -86,7 +86,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
         }
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Студент деректері жүктелмеді';
+      const msg = err instanceof Error ? err.message : t.studentLoadError;
       setError(msg);
     } finally {
       setIsLoading(false);
@@ -100,8 +100,8 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
   if (isLoading) {
     return (
       <div>
-        <Header onBack={onBack} title="Студент профилі" />
-        <LoadingSpinner message="Студент профилі жүктелуде..." fullScreen={true} />
+        <Header onBack={onBack} title={t.studentProfileTitle} />
+        <LoadingSpinner message={t.studentLoadingMsg} fullScreen={true} />
       </div>
     );
   }
@@ -109,9 +109,9 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
   if (!student) {
     return (
       <div>
-        <Header onBack={onBack} title="Студент профилі" />
+        <Header onBack={onBack} title={t.studentProfileTitle} />
         <div style={{ padding: '24px', textAlign: 'center' }}>
-          <p style={{ color: 'var(--color-text-muted)' }}>Студент табылмады</p>
+          <p style={{ color: 'var(--color-text-muted)' }}>{t.studentNotFound}</p>
         </div>
       </div>
     );
@@ -150,7 +150,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
     <div style={{ paddingBottom: '40px' }}>
       <Header
         onBack={onBack}
-        title="Студент профилі"
+        title={t.studentProfileTitle}
         rightAction={
           isStaff ? (
             <button
@@ -231,7 +231,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                   border: '1px solid var(--color-border)',
                 }}
               >
-                {student.groupCode || 'Топ тағайындалмаған'}
+                {student.groupCode || t.noGroupAssigned}
               </span>
 
               <span
@@ -255,7 +255,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                   }`,
                 }}
               >
-                {student.status === 'ACTIVE' ? '● Белсенді студент' : '⏳ Күтуде'}
+                {student.status === 'ACTIVE' ? t.activeStudentStatus : t.pendingStudentStatus}
               </span>
             </div>
           </div>
@@ -265,27 +265,27 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
           <div style={{ marginBottom: '16px' }}>
             <div className="card" style={{ padding: '14px', marginBottom: '10px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <strong style={{ fontSize: '14px' }}>Құран жаттау прогресі</strong>
+                <strong style={{ fontSize: '14px' }}>{t.quranMemorizationProgress}</strong>
                 <span style={{ fontSize: '13px', color: 'var(--color-primary)', fontWeight: 700 }}>
-                  {student.memorizedJuz}/30 пара
+                  {student.memorizedJuz}/30 {t.paraUnit}
                 </span>
               </div>
               <div style={{ height: '8px', background: 'var(--color-surface-subtle)', borderRadius: '8px', overflow: 'hidden' }}>
                 <div style={{ width: `${(student.memorizedJuz / 30) * 100}%`, height: '100%', background: 'var(--color-primary)' }} />
               </div>
               <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '6px' }}>
-                Қалғаны: {30 - student.memorizedJuz} пара
+                {t.paraRemaining} {30 - student.memorizedJuz} {t.paraUnit}
               </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
-              <button className="btn btn-secondary" onClick={() => setIsEditStudentOpen(true)}>Аты мен прогресін өзгерту</button>
-              <button className="btn btn-secondary" onClick={() => setIsChangeGroupOpen(true)}>Топты ауыстыру</button>
-              <button className="btn btn-primary" onClick={() => setIsAssignTaskOpen(true)}>Жеке тапсырма беру</button>
+              <button className="btn btn-secondary" onClick={() => setIsEditStudentOpen(true)}>{t.editNameProgress}</button>
+              <button className="btn btn-secondary" onClick={() => setIsChangeGroupOpen(true)}>{t.changeGroup}</button>
+              <button className="btn btn-primary" onClick={() => setIsAssignTaskOpen(true)}>{t.assignTask}</button>
               <button className="btn btn-danger" onClick={async () => {
-                if (!window.confirm(`${student.fullName} шәкіртін барлық деректерімен толық жою керек пе?`)) return;
+                if (!window.confirm(`${student.fullName} ${t.deleteStudentConfirm}`)) return;
                 try { await studentApi.deleteStudent(student.id); onBack(); }
-                catch (err) { setError(err instanceof Error ? err.message : 'Шәкірт жойылмады'); }
-              }}>Шәкіртті жою</button>
+                catch (err) { setError(err instanceof Error ? err.message : t.deleteStudentError); }
+              }}>{t.deleteStudentButton}</button>
             </div>
           </div>
         )}
@@ -384,7 +384,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                   {attendanceRate}%
                 </div>
                 <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
-                  Қатысуы
+                  {t.attendance}
                 </div>
               </div>
 
@@ -402,7 +402,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                   {totalLessons}
                 </div>
                 <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
-                  Жалпы сабақ
+                  {t.totalLessons}
                 </div>
               </div>
 
@@ -420,7 +420,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                   {completedLessons}
                 </div>
                 <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
-                  Толық оқылған
+                  {t.fullyCompleted}
                 </div>
               </div>
             </div>
@@ -466,7 +466,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                       cursor: 'pointer',
                       padding: '2px',
                     }}
-                    title="Ескертпе қосу"
+                    title={t.addNoteTitle}
                   >
                     <IconEdit size={16} />
                   </button>
@@ -492,7 +492,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                       margin: 0,
                     }}
                   >
-                    Әзірге ескертпе жазылмаған. Жоғарыдағы батырма арқылы ескертпе қалдыра аласыз.
+                    {t.noNotesYet}
                   </p>
                 )}
               </div>
@@ -501,18 +501,18 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
             {isStaff && (
               <div style={{ marginBottom: '20px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <h3 style={{ fontSize: '16px', margin: 0 }}>Жеке тапсырмалар</h3>
-                  <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{tasks.length} тапсырма</span>
+                  <h3 style={{ fontSize: '16px', margin: 0 }}>{t.personalTasks}</h3>
+                  <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{tasks.length} {t.taskCount}</span>
                 </div>
                 {tasks.length === 0 ? (
-                  <div className="card" style={{ padding: '18px', textAlign: 'center', color: 'var(--color-text-muted)', fontSize: '13px' }}>Тапсырма берілмеген</div>
+                  <div className="card" style={{ padding: '18px', textAlign: 'center', color: 'var(--color-text-muted)', fontSize: '13px' }}>{t.noTasksAssigned}</div>
                 ) : tasks.map((task) => (
                   <div key={task.id} className="card" style={{ padding: '12px 14px', marginBottom: '8px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
-                      <strong style={{ fontSize: '13px' }}>{task.type === 'NEW_MEMORIZATION' ? 'Жаңа жаттау' : 'Қайталау'}</strong>
+                      <strong style={{ fontSize: '13px' }}>{task.type === 'NEW_MEMORIZATION' ? t.newMemorization : t.revision}</strong>
                       <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{formatDate(task.dueDate)}</span>
                     </div>
-                    <div style={{ fontSize: '13px', marginTop: '4px' }}>{task.pageFrom}–{task.pageTo} бет · {task.pageTo - task.pageFrom + 1} бет</div>
+                    <div style={{ fontSize: '13px', marginTop: '4px' }}>{task.pageFrom}–{task.pageTo} {t.page} · {task.pageTo - task.pageFrom + 1} {t.page}</div>
                     {task.note && <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '4px' }}>{task.note}</div>}
                   </div>
                 ))}
@@ -533,7 +533,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                   {t.recentLessons}
                 </h3>
                 <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-                  {lessons.length} сабақ
+                  {lessons.length} {t.lessonCount}
                 </span>
               </div>
 
@@ -548,7 +548,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                     border: '1px solid var(--color-border)',
                   }}
                 >
-                  Сабақ жазбалары әзірге жоқ
+                  {t.noLessonRecords}
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -624,24 +624,24 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                   border: '1px solid var(--color-border)',
                 }}
               >
-                Құран бойынша прогресс жазбалары әзірге енгізілмеген
+                {t.noQuranRecords}
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {quranProgress.map((entry) => {
                   const qualityMap: Record<string, { label: string; bg: string; color: string }> = {
                     EXCELLENT: {
-                      label: 'Өте жақсы',
+                      label: t.qualityExcellent,
                       bg: 'var(--color-status-completed-bg)',
                       color: 'var(--color-status-completed)',
                     },
                     GOOD: {
-                      label: 'Жақсы',
+                      label: t.qualityGood,
                       bg: 'var(--color-primary-light)',
                       color: 'var(--color-primary)',
                     },
                     NEEDS_WORK: {
-                      label: 'Қайталау қажет',
+                      label: t.qualityNeedsWork,
                       bg: 'var(--color-status-partial-bg)',
                       color: 'var(--color-status-partial)',
                     },
@@ -689,8 +689,8 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                         }}
                       >
                         📖 {entry.pageFrom && entry.pageTo
-                          ? `${entry.pageFrom}–${entry.pageTo} бет · ${entry.pageTo - entry.pageFrom + 1} бет`
-                          : `${formatSurahName(entry.surah)} (${entry.ayahFrom}–${entry.ayahTo} аят)`}
+                          ? `${entry.pageFrom}–${entry.pageTo} ${t.page} · ${entry.pageTo - entry.pageFrom + 1} ${t.page}`
+                          : `${formatSurahName(entry.surah)} (${entry.ayahFrom}–${entry.ayahTo} ${t.ayahUnit})`}
                       </div>
 
                       <div
@@ -710,9 +710,9 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                             border: '1px solid var(--color-border)',
                           }}
                         >
-                          {entry.type === 'NEW_MEMORIZATION' ? 'Жаңа жаттау' : 'Қайталау'}
+                          {entry.type === 'NEW_MEMORIZATION' ? t.newMemorization : t.revision}
                         </span>
-                        {entry.juz && <span>{entry.juz}-пара</span>}
+                        {entry.juz && <span>{entry.juz}-{t.paraUnit}</span>}
                       </div>
 
                       {entry.note && (
@@ -776,7 +776,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                   border: '1px solid var(--color-border)',
                 }}
               >
-                Студент бойынша жеке ескертпелер жоқ
+                {t.noPersonalNotes}
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -800,7 +800,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                           fontWeight: 600,
                         }}
                       >
-                        🔒 Ұстаз ескертпесі
+                        {t.lockedTeacherNote}
                       </span>
                     </div>
                     <p

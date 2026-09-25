@@ -92,7 +92,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
             <div>
               <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
-                Ассаляму алейкум,
+                {t.greeting}
               </div>
               <div
                 style={{
@@ -101,7 +101,7 @@ export const Header: React.FC<HeaderProps> = ({
                   color: 'var(--color-text-primary)',
                 }}
               >
-                {user.role === 'TEACHER' || user.role === 'ADMIN' ? 'Ұстаз ' : ''}
+                {user.role === 'TEACHER' || user.role === 'ADMIN' ? `${t.teacherTitle} ` : ''}
                 {user.fullName.split(' ')[0]}
               </div>
             </div>

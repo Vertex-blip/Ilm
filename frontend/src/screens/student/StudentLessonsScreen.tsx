@@ -25,7 +25,7 @@ export const StudentLessonsScreen: React.FC = () => {
         if (mounted) setLessons(data);
       } catch (err: unknown) {
         if (mounted) {
-          const msg = err instanceof Error ? err.message : 'Сабақтар жүктелмеді';
+          const msg = err instanceof Error ? err.message : t.lessonsLoadError;
           setError(msg);
         }
       } finally {
@@ -59,7 +59,7 @@ export const StudentLessonsScreen: React.FC = () => {
         {error && <ErrorBanner message={error} />}
 
         {isLoading ? (
-          <LoadingSpinner message="Сабақтар тарихы жүктелуде..." />
+          <LoadingSpinner message={t.lessonsLoadingMsg} />
         ) : lessons.length === 0 ? (
           <div
             style={{
@@ -71,7 +71,7 @@ export const StudentLessonsScreen: React.FC = () => {
               border: '1px solid var(--color-border)',
             }}
           >
-            Сабақтар тарихы әзірге бос
+            {t.lessonsHistoryEmpty}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface LogoProps {
   size?: 'small' | 'medium' | 'large';
@@ -13,6 +14,8 @@ export const Logo: React.FC<LogoProps> = ({
   variant = 'auto',
   style,
 }) => {
+  const { t } = useLanguage();
+
   // If variant is explicitly full, or if showSubtitle is true and variant is auto:
   // Use the official high-resolution ILM brand logo
   const useFullLogo = variant === 'full' || (variant === 'auto' && showSubtitle);
@@ -38,7 +41,7 @@ export const Logo: React.FC<LogoProps> = ({
       >
         <img
           src="/ilm-logo.png"
-          alt="ILM — Медресе білім басқару жүйесі"
+          alt={`ILM — ${t.appSubtitle}`}
           width={targetWidth}
           height={targetWidth}
           style={{
@@ -118,7 +121,7 @@ export const Logo: React.FC<LogoProps> = ({
             letterSpacing: '0.02em',
           }}
         >
-          Медресе білім басқару жүйесі
+          {t.appSubtitle}
         </p>
       )}
     </div>

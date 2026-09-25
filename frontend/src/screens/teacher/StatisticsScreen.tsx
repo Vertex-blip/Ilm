@@ -25,7 +25,7 @@ export const StatisticsScreen: React.FC = () => {
         if (mounted) setStats(data);
       } catch (err: unknown) {
         if (mounted) {
-          const msg = err instanceof Error ? err.message : 'Статистика деректері жүктелмеді';
+          const msg = err instanceof Error ? err.message : t.statsLoadError;
           setError(msg);
         }
       } finally {
@@ -85,7 +85,7 @@ export const StatisticsScreen: React.FC = () => {
               boxShadow: period === 'week' ? 'var(--shadow-sm)' : 'none',
             }}
           >
-            Апта бойынша
+            {t.byWeek}
           </button>
           <button
             onClick={() => setPeriod('month')}
@@ -102,14 +102,14 @@ export const StatisticsScreen: React.FC = () => {
               boxShadow: period === 'month' ? 'var(--shadow-sm)' : 'none',
             }}
           >
-            Ай бойынша
+            {t.byMonth}
           </button>
         </div>
 
         {error && <ErrorBanner message={error} />}
 
         {isLoading ? (
-          <LoadingSpinner message="Статистика жүктелуде..." />
+          <LoadingSpinner message={t.statsLoadingMsg} />
         ) : (
           <>
             {/* Top 6 Metrics Grid */}
@@ -203,14 +203,14 @@ export const StatisticsScreen: React.FC = () => {
             {/* Attendance Dynamics: Clean Institutional Bar Distribution */}
             <div className="card" style={{ padding: '18px', marginBottom: '18px' }}>
               <h3 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '16px' }}>
-                {t.attendanceDynamics} ({period === 'week' ? 'Апта бойынша' : 'Ай бойынша'})
+                {t.attendanceDynamics} ({period === 'week' ? t.byWeek : t.byMonth})
               </h3>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {/* Completed bar */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Толық қатысты</span>
+                    <span style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>{t.fullyAttended}</span>
                     <span style={{ fontWeight: 600, color: 'var(--color-status-completed)' }}>{completed}</span>
                   </div>
                   <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--color-surface-subtle)', borderRadius: '4px', overflow: 'hidden' }}>
@@ -221,7 +221,7 @@ export const StatisticsScreen: React.FC = () => {
                 {/* Partial bar */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Жартылай қатысты</span>
+                    <span style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>{t.partiallyAttended}</span>
                     <span style={{ fontWeight: 600, color: 'var(--color-status-partial)' }}>{partial}</span>
                   </div>
                   <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--color-surface-subtle)', borderRadius: '4px', overflow: 'hidden' }}>
@@ -232,7 +232,7 @@ export const StatisticsScreen: React.FC = () => {
                 {/* Not completed bar */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Орындамады</span>
+                    <span style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>{t.didNotComplete}</span>
                     <span style={{ fontWeight: 600, color: 'var(--color-status-not-completed)' }}>{notCompleted}</span>
                   </div>
                   <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--color-surface-subtle)', borderRadius: '4px', overflow: 'hidden' }}>
@@ -243,7 +243,7 @@ export const StatisticsScreen: React.FC = () => {
                 {/* Absent bar */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>Қатыспады</span>
+                    <span style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>{t.didNotAttend}</span>
                     <span style={{ fontWeight: 600, color: 'var(--color-status-absent)' }}>{absent}</span>
                   </div>
                   <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--color-surface-subtle)', borderRadius: '4px', overflow: 'hidden' }}>
@@ -263,11 +263,11 @@ export const StatisticsScreen: React.FC = () => {
               }}
             >
               <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--color-primary)', marginBottom: '4px' }}>
-                📋 {period === 'week' ? 'Апталық' : 'Айлық'} қорытынды
+                📋 {period === 'week' ? t.weeklyReport : t.monthlyReport}
               </div>
               <p style={{ fontSize: '12.5px', color: 'var(--color-primary-dark)', margin: 0, lineHeight: 1.45 }}>
-                Осы кезеңде тіркелген жалпы {totalMarks} сабақ нәтижесі бойынша студенттердің қатысу деңгейі{' '}
-                <strong>{attendanceRate}%</strong> құрады.
+                {t.statsSummaryText.replace('{count}', String(totalMarks))}{' '}
+                <strong>{attendanceRate}%</strong>
               </p>
             </div>
           </>

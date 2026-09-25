@@ -6,11 +6,13 @@ import { AddProgressModal } from '../../components/forms/AddProgressModal';
 import { studentApi } from '../../api/students';
 import { learningApi } from '../../api/learning';
 import type { ProgressType, ProgressView, StudentView } from '../../types/api';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface JournalSelection { student: StudentView; type: ProgressType; entry?: ProgressView; }
-const qualityLabel = { EXCELLENT: 'Өте жақсы', GOOD: 'Орташа', NEEDS_WORK: 'Нашар' } as const;
 
 export const TeacherQuranScreen: React.FC = () => {
+  const { t, language } = useLanguage();
+  const qualityLabel = { EXCELLENT: t.qualityExcellent, GOOD: t.qualityAverage, NEEDS_WORK: t.qualityPoor } as const;
   const today = new Date().toISOString().split('T')[0];
   const [date, setDate] = useState(today);
   const [group, setGroup] = useState<'ALL' | 'GROUP_1' | 'GROUP_2'>('ALL');
@@ -27,7 +29,7 @@ export const TeacherQuranScreen: React.FC = () => {
       setStudents(list);
       setEntries(await learningApi.getQuranJournal(date));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Күндік журнал жүктелмеді');
+      setError(err instanceof Error ? err.message : t.journalLoadError);
     } finally { setLoading(false); }
   }, [date]);
 
@@ -35,7 +37,7 @@ export const TeacherQuranScreen: React.FC = () => {
 
   const visible = useMemo(() => students.filter((student) => group === 'ALL' || student.groupCode === group), [students, group]);
   const findEntry = (studentId: number, type: ProgressType) => entries.find((entry) => entry.studentId === studentId && entry.type === type);
-  const formattedDate = new Intl.DateTimeFormat('kk-KZ', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+  const formattedDate = new Intl.DateTimeFormat(language === 'kk' ? 'kk-KZ' : 'ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
 
   const journalCell = (student: StudentView, type: ProgressType) => {
     const entry = findEntry(student.id, type);
@@ -43,32 +45,32 @@ export const TeacherQuranScreen: React.FC = () => {
       <button onClick={() => setSelection({ student, type, entry })}
         className={entry ? 'btn btn-secondary' : 'btn btn-primary'}
         style={{ width: '100%', minHeight: '52px', padding: '7px 9px', display: 'block', textAlign: 'left' }}>
-        <span style={{ display: 'block', fontSize: '11px', opacity: 0.75, marginBottom: '2px' }}>{type === 'NEW_MEMORIZATION' ? 'Жаттау' : 'Қайталау'}</span>
+        <span style={{ display: 'block', fontSize: '11px', opacity: 0.75, marginBottom: '2px' }}>{type === 'NEW_MEMORIZATION' ? t.memorization : t.revision}</span>
         {entry?.pageFrom && entry.pageTo ? <>
-          <strong style={{ display: 'block', fontSize: '13px' }}>{entry.pageFrom}–{entry.pageTo} бет</strong>
-          <span style={{ fontSize: '11px' }}>{entry.pageTo - entry.pageFrom + 1} бет · {qualityLabel[entry.quality]}</span>
-        </> : <strong style={{ fontSize: '13px' }}>+ Жазу</strong>}
+          <strong style={{ display: 'block', fontSize: '13px' }}>{entry.pageFrom}–{entry.pageTo} {t.page}</strong>
+          <span style={{ fontSize: '11px' }}>{entry.pageTo - entry.pageFrom + 1} {t.page} · {qualityLabel[entry.quality]}</span>
+        </> : <strong style={{ fontSize: '13px' }}>{t.writeEntry}</strong>}
       </button>
     );
   };
 
   return (
     <div style={{ paddingBottom: '40px' }}>
-      <Header title="Күндік Құран журналы" subtitle="Жаттау және қайталау" />
+      <Header title={t.quranJournalTitle} subtitle={t.quranJournalSubtitle} />
       <div style={{ padding: '16px' }}>
         {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
         <div className="card" style={{ padding: '14px', marginBottom: '14px' }}>
-          <label className="form-label">Журнал күні</label>
+          <label className="form-label">{t.journalDateLabel}</label>
           <input className="form-input" type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} />
           <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginTop: '7px', textTransform: 'capitalize' }}>{formattedDate}</div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '7px', marginBottom: '14px' }}>
-          {(['ALL', 'GROUP_1', 'GROUP_2'] as const).map((value) => <button key={value} className={`btn ${group === value ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setGroup(value)}>{value === 'ALL' ? 'Барлығы' : value}</button>)}
+          {(['ALL', 'GROUP_1', 'GROUP_2'] as const).map((value) => <button key={value} className={`btn ${group === value ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setGroup(value)}>{value === 'ALL' ? t.allGroupsFilter : value}</button>)}
         </div>
         <div style={{ padding: '10px 12px', background: 'var(--color-primary-light)', borderRadius: 'var(--radius-md)', marginBottom: '12px', fontSize: '12.5px', color: 'var(--color-primary)' }}>
-          Әр шәкіртке «Жаттау» және «Қайталау» бөлек жазылады. Басқа күнді таңдасаңыз, сол күннің сақталған тарихы ашылады.
+          {t.quranJournalHint}
         </div>
-        {loading ? <LoadingSpinner message="Журнал жүктелуде..." /> : visible.length === 0 ? <div className="card" style={{ padding: '30px', textAlign: 'center', color: 'var(--color-text-muted)' }}>Бұл топта белсенді шәкірт жоқ</div> : (
+        {loading ? <LoadingSpinner message={t.journalLoadingMsg} /> : visible.length === 0 ? <div className="card" style={{ padding: '30px', textAlign: 'center', color: 'var(--color-text-muted)' }}>{t.noActiveStudentsInGroup}</div> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
             {visible.map((student, index) => <div key={student.id} className="card" style={{ padding: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', marginBottom: '9px' }}><strong style={{ fontSize: '14px' }}>{index + 1}. {student.fullName}</strong><span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{student.groupCode}</span></div>

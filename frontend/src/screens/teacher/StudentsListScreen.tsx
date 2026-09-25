@@ -36,7 +36,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
       const list = await studentApi.getStudentsList();
       setStudents(list);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Студенттер тізімі жүктелмеді';
+      const msg = err instanceof Error ? err.message : t.studentsLoadError;
       setError(msg);
     } finally {
       setIsLoading(false);
@@ -87,7 +87,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
             <div>
               <div style={{ fontSize: '14px', fontWeight: 600 }}>GROUP_1</div>
               <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-                {activeStudents.filter((s) => s.groupCode === 'GROUP_1').length} студент
+                {activeStudents.filter((s) => s.groupCode === 'GROUP_1').length} {t.studentCount}
               </div>
             </div>
             <IconChevronRight size={16} color="var(--color-text-muted)" />
@@ -109,7 +109,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
             <div>
               <div style={{ fontSize: '14px', fontWeight: 600 }}>GROUP_2</div>
               <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-                {activeStudents.filter((s) => s.groupCode === 'GROUP_2').length} студент
+                {activeStudents.filter((s) => s.groupCode === 'GROUP_2').length} {t.studentCount}
               </div>
             </div>
             <IconChevronRight size={16} color="var(--color-text-muted)" />
@@ -121,7 +121,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
           <input
             type="text"
             className="form-input"
-            placeholder="Студентті аты-жөні бойынша іздеу..."
+            placeholder={t.searchStudentPlaceholder}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -151,7 +151,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
               cursor: 'pointer',
             }}
           >
-            Белсенділер ({activeStudents.length})
+            {t.activeTab} ({activeStudents.length})
           </button>
 
           <button
@@ -174,7 +174,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
               gap: '6px',
             }}
           >
-            <span>Күтудегілер</span>
+            <span>{t.pendingTab}</span>
             {pendingStudents.length > 0 && (
               <span
                 style={{
@@ -194,7 +194,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
 
         {/* List Content */}
         {isLoading ? (
-          <LoadingSpinner message="Студенттер тізімі жүктелуде..." />
+          <LoadingSpinner message={t.studentsLoadingMsg} />
         ) : filteredList.length === 0 ? (
           <div
             style={{
@@ -207,8 +207,8 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
             }}
           >
             {activeTab === 'active'
-              ? 'Белсенді студенттер табылмады'
-              : 'Күтудегі тіркелу өтініштері жоқ'}
+              ? t.activeStudentsEmpty
+              : t.pendingStudentsEmpty}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -264,7 +264,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
                         {student.fullName}
                       </div>
                       <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-                        {student.groupCode || 'Топсыз'}{student.email.endsWith('@ilm.invalid') ? '' : ` • ${student.email}`}
+                        {student.groupCode || t.noGroup}{student.email.endsWith('@ilm.invalid') ? '' : ` • ${student.email}`}
                       </div>
                     </div>
                   </div>
@@ -274,21 +274,21 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
                       <button
                         onClick={async (e) => {
                           e.stopPropagation();
-                          if (!window.confirm(`${student.fullName} өтінішін қабылдамай, жою керек пе?`)) return;
+                          if (!window.confirm(`${student.fullName} ${t.rejectConfirm}`)) return;
                           try { await studentApi.deleteStudent(student.id); await fetchStudents(); }
-                          catch (err) { setError(err instanceof Error ? err.message : 'Өтініш жойылмады'); }
+                          catch (err) { setError(err instanceof Error ? err.message : t.rejectError); }
                         }}
                         className="btn btn-secondary"
                         style={{ minHeight: '34px', padding: '4px 10px', fontSize: '12px' }}
                       >
-                        Қабылдамау
+                        {t.rejectButton}
                       </button>
                       <button
                         onClick={(e) => { e.stopPropagation(); setApprovingStudent(student); }}
                         className="btn btn-primary"
                         style={{ minHeight: '34px', padding: '4px 12px', fontSize: '12.5px' }}
                       >
-                        Растау
+                        {t.approveButton}
                       </button>
                     </div>
                   ) : (

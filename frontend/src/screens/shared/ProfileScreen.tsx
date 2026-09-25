@@ -18,9 +18,9 @@ export const ProfileScreen: React.FC = () => {
     .toUpperCase();
 
   const roleNames: Record<string, string> = {
-    TEACHER: 'Ұстаз (Оқытушы)',
-    STUDENT: 'Шәкірт (Студент)',
-    ADMIN: 'Әкімші (Администратор)',
+    TEACHER: t.roleTeacher,
+    STUDENT: t.roleStudent,
+    ADMIN: t.roleAdmin,
   };
 
   return (
@@ -94,7 +94,7 @@ export const ProfileScreen: React.FC = () => {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <IconGlobe size={18} color="var(--color-primary)" />
-              <span style={{ fontSize: '14.5px', fontWeight: 500 }}>Тіл (Язык)</span>
+              <span style={{ fontSize: '14.5px', fontWeight: 500 }}>{t.languageLabel}</span>
             </div>
 
             <div style={{ display: 'flex', gap: '6px' }}>
@@ -146,7 +146,7 @@ export const ProfileScreen: React.FC = () => {
             }}
           >
             <span style={{ fontSize: '14px', color: 'var(--color-text-secondary)' }}>
-              Жүйе нұсқасы
+              {t.systemVersion}
             </span>
             <span style={{ fontSize: '13px', color: 'var(--color-text-muted)', fontWeight: 600 }}>
               ILM v1.0 MVP

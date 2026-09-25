@@ -44,7 +44,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
         }
       } catch (err: unknown) {
         if (mounted) {
-          const msg = err instanceof Error ? err.message : 'Деректер жүктелмеді';
+          const msg = err instanceof Error ? err.message : t.dataLoadError;
           setError(msg);
         }
       } finally {
@@ -96,7 +96,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
             }}
           >
             <span style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-              Оқу тобыңыз:
+              {t.yourGroup}
             </span>
             <span
               style={{
@@ -108,21 +108,21 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
                 borderRadius: 'var(--radius-sm)',
               }}
             >
-              {studentProfile.groupCode || 'Топсыз'}
+              {studentProfile.groupCode || t.noGroup}
             </span>
           </div>
         )}
 
         {tasks.length > 0 && (
           <div style={{ marginBottom: '18px' }}>
-            <h3 style={{ fontSize: '16px', margin: '0 0 10px' }}>Ұстаз берген тапсырмалар</h3>
+            <h3 style={{ fontSize: '16px', margin: '0 0 10px' }}>{t.teacherTasks}</h3>
             {tasks.slice(0, 3).map((task) => (
               <div key={task.id} className="card" style={{ padding: '12px 14px', marginBottom: '8px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
-                  <strong style={{ fontSize: '13px' }}>{task.type === 'NEW_MEMORIZATION' ? 'Жаңа жаттау' : 'Қайталау'}</strong>
+                  <strong style={{ fontSize: '13px' }}>{task.type === 'NEW_MEMORIZATION' ? t.newMemorization : t.revision}</strong>
                   <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{formatDate(task.dueDate)}</span>
                 </div>
-                <div style={{ fontSize: '13px', marginTop: '4px' }}>{task.pageFrom}–{task.pageTo} бет · {task.pageTo - task.pageFrom + 1} бет</div>
+                <div style={{ fontSize: '13px', marginTop: '4px' }}>{task.pageFrom}–{task.pageTo} {t.page} · {task.pageTo - task.pageFrom + 1} {t.page}</div>
                 {task.note && <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '4px' }}>{task.note}</div>}
               </div>
             ))}
@@ -131,7 +131,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
 
         {/* 3 Metric Cards for Student */}
         {isLoading ? (
-          <LoadingSpinner message="Деректеріңіз жүктелуде..." />
+          <LoadingSpinner message={t.studentDataLoadingMsg} />
         ) : (
           <div
             style={{
@@ -152,7 +152,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
                 {weekCompleted}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
-                Осы аптада
+                {t.thisWeek}
               </div>
             </div>
 
@@ -167,7 +167,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
                 {monthCompleted}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
-                Осы айда
+                {t.thisMonth}
               </div>
             </div>
 
@@ -182,7 +182,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
                 {progressCount}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
-                Құран жазбасы
+                {t.quranEntries}
               </div>
             </div>
           </div>
@@ -201,7 +201,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <IconBook size={20} />
-              <span style={{ fontSize: '15px' }}>Менің сабақтарым</span>
+              <span style={{ fontSize: '15px' }}>{t.myLessonsBtn}</span>
             </div>
             <IconArrowRight size={18} />
           </button>
@@ -217,7 +217,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <IconChart size={20} color="var(--color-primary)" />
-              <span style={{ fontSize: '15px' }}>Құран ілгерілеуім</span>
+              <span style={{ fontSize: '15px' }}>{t.myQuranProgressBtn}</span>
             </div>
             <IconArrowRight size={18} />
           </button>
@@ -237,7 +237,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
               {t.recentLessons}
             </h3>
             <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-              {recentLessons.length} сабақ
+              {recentLessons.length} {t.lessonCount}
             </span>
           </div>
 
@@ -252,7 +252,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
                 border: '1px solid var(--color-border)',
               }}
             >
-              Сабақ жазбалары әзірге енгізілмеген
+              {t.lessonRecordsEmpty}
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>

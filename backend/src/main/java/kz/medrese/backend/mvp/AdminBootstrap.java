@@ -16,13 +16,34 @@ class AdminBootstrap implements CommandLineRunner {
 
     @Override public void run(String... args) {
         Console console = System.console();
-        if (console == null) throw new IllegalStateException("Bootstrap requires an interactive console");
-        String email = console.readLine("Initial admin email: ");
-        String name = console.readLine("Initial admin full name: ");
-        char[] password = console.readPassword("Initial admin password (12+ characters): ");
+        String email;
+        String name;
+        char[] password;
+        if (console != null) {
+            email = console.readLine("Initial admin email: ");
+            name = console.readLine("Initial admin full name: ");
+            password = console.readPassword("Initial admin password (12+ characters): ");
+        } else {
+            try {
+                java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
+                System.out.print("Initial admin email: ");
+                email = reader.readLine();
+                System.out.print("Initial admin full name: ");
+                name = reader.readLine();
+                System.out.print("Initial admin password (12+ characters): ");
+                String passStr = reader.readLine();
+                password = passStr != null ? passStr.toCharArray() : new char[0];
+            } catch (java.io.IOException ex) {
+                throw new IllegalStateException("Failed to read admin bootstrap credentials", ex);
+            }
+        }
         try {
             writer.create(email, name, password);
-            console.printf("Admin created. Stop this bootstrap process and start normally.%n");
+            if (console != null) {
+                console.printf("Admin created. Stop this bootstrap process and start normally.%n");
+            } else {
+                System.out.println("Admin created. Stop this bootstrap process and start normally.");
+            }
         } finally {
             java.util.Arrays.fill(password, '\0');
         }
