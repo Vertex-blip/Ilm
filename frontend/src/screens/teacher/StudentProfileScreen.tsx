@@ -60,6 +60,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
   const [isEditStudentOpen, setIsEditStudentOpen] = useState(false);
   const [isAssignTaskOpen, setIsAssignTaskOpen] = useState(false);
   const [isPhotoOpen, setIsPhotoOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -290,11 +291,22 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
               <button className="btn btn-secondary" onClick={() => setIsEditStudentOpen(true)}>{t.editNameProgress}</button>
               <button className="btn btn-secondary" onClick={() => setIsChangeGroupOpen(true)}>{t.changeGroup}</button>
               <button className="btn btn-primary" onClick={() => setIsAssignTaskOpen(true)}>{t.assignTask}</button>
-              <button className="btn btn-danger" onClick={async () => {
-                if (!window.confirm(`${student.fullName} ${t.deleteStudentConfirm}`)) return;
-                try { await studentApi.deleteStudent(student.id); onBack(); }
-                catch (err) { setError(err instanceof Error ? err.message : t.deleteStudentError); }
-              }}>{t.deleteStudentButton}</button>
+              <button
+                className="btn btn-danger"
+                disabled={isDeleting}
+                onClick={async () => {
+                  setIsDeleting(true);
+                  try {
+                    await studentApi.deleteStudent(student.id);
+                    onBack();
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : t.deleteStudentError);
+                    setIsDeleting(false);
+                  }
+                }}
+              >
+                {isDeleting ? t.loading : t.deleteStudentButton}
+              </button>
             </div>
           </div>
         )}
