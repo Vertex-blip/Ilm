@@ -9,6 +9,7 @@ import { JournalEntryModal } from '../../components/forms/JournalEntryModal';
 import { AddNoteModal } from '../../components/forms/AddNoteModal';
 import { ChangeGroupModal } from '../../components/forms/ChangeGroupModal';
 import { EditStudentModal } from '../../components/forms/EditStudentModal';
+import { StudentPhotoModal } from '../../components/forms/StudentPhotoModal';
 import { AssignTaskModal } from '../../components/forms/AssignTaskModal';
 import { studentApi } from '../../api/students';
 import { learningApi } from '../../api/learning';
@@ -58,6 +59,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
   const [isChangeGroupOpen, setIsChangeGroupOpen] = useState(false);
   const [isEditStudentOpen, setIsEditStudentOpen] = useState(false);
   const [isAssignTaskOpen, setIsAssignTaskOpen] = useState(false);
+  const [isPhotoOpen, setIsPhotoOpen] = useState(false);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -202,7 +204,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
               flexShrink: 0,
             }}
           >
-            {initials}
+            {student.hasPhoto ? <img src={studentApi.photoUrl(student.id)} alt={student.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} /> : initials}
           </div>
 
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -277,8 +279,14 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
               <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '6px' }}>
                 {t.paraRemaining} {30 - student.memorizedJuz} {t.paraUnit}
               </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginTop: '14px' }}>
+                <div><div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Пысық</div><strong>{student.reinforcedJuz} пара</strong></div>
+                <div><div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Пысық емес</div><strong>{student.needsRevisionJuz} пара</strong></div>
+                <div><div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Мақсат</div><strong>{student.targetYears ?? '—'} жыл</strong></div>
+              </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+              <button className="btn btn-secondary" onClick={() => setIsPhotoOpen(true)}>Фото қосу</button>
               <button className="btn btn-secondary" onClick={() => setIsEditStudentOpen(true)}>{t.editNameProgress}</button>
               <button className="btn btn-secondary" onClick={() => setIsChangeGroupOpen(true)}>{t.changeGroup}</button>
               <button className="btn btn-primary" onClick={() => setIsAssignTaskOpen(true)}>{t.assignTask}</button>
@@ -867,8 +875,11 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
       {isEditStudentOpen && (
         <EditStudentModal isOpen={isEditStudentOpen} onClose={() => setIsEditStudentOpen(false)}
           studentId={student.id} initialName={student.fullName}
-          initialMemorizedJuz={student.memorizedJuz} onSuccess={loadData} />
+          initialMemorizedJuz={student.memorizedJuz} initialReinforcedJuz={student.reinforcedJuz}
+          initialNeedsRevisionJuz={student.needsRevisionJuz} initialTargetYears={student.targetYears} onSuccess={loadData} />
       )}
+
+      {isPhotoOpen && <StudentPhotoModal isOpen={isPhotoOpen} onClose={() => setIsPhotoOpen(false)} studentId={student.id} onSuccess={loadData} />}
 
       {isAssignTaskOpen && (
         <AssignTaskModal isOpen={isAssignTaskOpen} onClose={() => setIsAssignTaskOpen(false)}

@@ -17,6 +17,10 @@ server:
 spring:
   application:
     name: backend
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 2MB
   main:
     lazy-initialization: true
   lifecycle:

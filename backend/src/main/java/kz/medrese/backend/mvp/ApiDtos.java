@@ -15,8 +15,17 @@ final class ApiDtos {
     record Login(@NotBlank @Size(max = 255) String email,
                  @NotBlank @Size(max = 128) String password) { }
     record GroupChange(@NotBlank String groupCode) { }
+    record StudentCreate(@NotBlank @Size(min = 2, max = 160) String fullName,
+                         @NotBlank String groupCode,
+                         @Min(0) @Max(30) int memorizedJuz,
+                         @Min(0) @Max(30) int reinforcedJuz,
+                         @Min(0) @Max(30) int needsRevisionJuz,
+                         @Min(1) @Max(20) int targetYears) { }
     record StudentEdit(@NotBlank @Size(min = 2, max = 160) String fullName,
-                       @Min(0) @Max(30) int memorizedJuz) { }
+                       @Min(0) @Max(30) int memorizedJuz,
+                       @Min(0) @Max(30) int reinforcedJuz,
+                       @Min(0) @Max(30) int needsRevisionJuz,
+                       @Min(1) @Max(20) int targetYears) { }
     record TeacherGroups(@NotNull Set<String> groupCodes) { }
     record TeacherCreate(@NotBlank @Size(min = 3, max = 64) String username,
                          @NotBlank @Size(min = 2, max = 160) String fullName,
@@ -46,7 +55,9 @@ final class ApiDtos {
                     boolean mustChangePassword,
                     Instant createdAt, Instant updatedAt) { }
     record StudentView(Long id, String email, String fullName, AccountStatus status,
-                       String groupCode, int memorizedJuz, Instant createdAt, Instant updatedAt) { }
+                       String groupCode, int memorizedJuz, int reinforcedJuz,
+                       int needsRevisionJuz, Integer targetYears, boolean hasPhoto,
+                       Instant createdAt, Instant updatedAt) { }
     record LessonView(Long id, Long studentId, LocalDate date, LessonStatus status,
                       String teacherNote, Long recordedBy, Instant createdAt, Instant updatedAt) { }
     record ProgressView(Long id, Long studentId, LocalDate date, int surah, int ayahFrom,

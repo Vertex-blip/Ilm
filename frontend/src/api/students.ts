@@ -1,5 +1,5 @@
 import { request } from './client';
-import type { StudentView, GroupChangePayload, StudentEditPayload } from '../types/api';
+import type { StudentView, GroupChangePayload, StudentCreatePayload, StudentEditPayload } from '../types/api';
 
 let studentsCache: { data: StudentView[]; expiresAt: number } | null = null;
 let studentsRequest: Promise<StudentView[]> | null = null;
@@ -30,6 +30,28 @@ export const studentApi = {
       method: 'GET',
     });
   },
+
+  createStudent: async (payload: StudentCreatePayload): Promise<StudentView> => {
+    const result = await request<StudentView>('/api/students', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    invalidateStudents();
+    return result;
+  },
+
+  uploadPhoto: async (id: number, file: File): Promise<StudentView> => {
+    const data = new FormData();
+    data.append('file', file);
+    const result = await request<StudentView>(`/api/students/${id}/photo`, {
+      method: 'POST',
+      body: data,
+    });
+    invalidateStudents();
+    return result;
+  },
+
+  photoUrl: (id: number): string => `/api/students/${id}/photo`,
 
   approveStudent: async (id: number, groupCode: 'GROUP_1' | 'GROUP_2'): Promise<StudentView> => {
     const payload: GroupChangePayload = { groupCode };

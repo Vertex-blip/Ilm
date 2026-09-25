@@ -43,6 +43,11 @@ class StudentProfile extends TimedEntity {
     @Column(name = "user_id", nullable = false, unique = true) Long userId;
     @Column(name = "group_id") Long groupId;
     @Column(name = "memorized_juz", nullable = false) int memorizedJuz;
+    @Column(name = "reinforced_juz", nullable = false) int reinforcedJuz;
+    @Column(name = "needs_revision_juz", nullable = false) int needsRevisionJuz;
+    @Column(name = "target_years") Integer targetYears;
+    @Column(name = "photo_data") byte[] photoData;
+    @Column(name = "photo_content_type") String photoContentType;
 }
 
 @Entity @Table(name = "teacher_groups", schema = "medrese")

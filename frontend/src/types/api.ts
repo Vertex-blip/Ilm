@@ -26,6 +26,10 @@ export interface StudentView {
   status: AccountStatus;
   groupCode: 'GROUP_1' | 'GROUP_2' | null;
   memorizedJuz: number;
+  reinforcedJuz: number;
+  needsRevisionJuz: number;
+  targetYears: number | null;
+  hasPhoto: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -131,6 +135,18 @@ export interface ProgressInputPayload {
 export interface StudentEditPayload {
   fullName: string;
   memorizedJuz: number;
+  reinforcedJuz: number;
+  needsRevisionJuz: number;
+  targetYears: number;
+}
+
+export interface StudentCreatePayload {
+  fullName: string;
+  groupCode: 'GROUP_1' | 'GROUP_2';
+  memorizedJuz: number;
+  reinforcedJuz: number;
+  needsRevisionJuz: number;
+  targetYears: number;
 }
 
 export interface TaskInputPayload {

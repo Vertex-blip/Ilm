@@ -5,9 +5,10 @@ import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { Modal } from '../../components/common/Modal';
 import { ChangeGroupModal } from '../../components/forms/ChangeGroupModal';
+import { AddStudentModal } from '../../components/forms/AddStudentModal';
 import { studentApi } from '../../api/students';
 import type { StudentView } from '../../types/api';
-import { IconChevronRight } from '../../components/common/Icons';
+import { IconChevronRight, IconPlus } from '../../components/common/Icons';
 
 interface StudentsListScreenProps {
   assignedGroups: Array<'GROUP_1' | 'GROUP_2'>;
@@ -31,6 +32,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
   const [approvingStudent, setApprovingStudent] = useState<StudentView | null>(null);
   const [rejectingStudent, setRejectingStudent] = useState<StudentView | null>(null);
   const [isActionLoading, setIsActionLoading] = useState(false);
+  const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
 
   const fetchStudents = useCallback(async () => {
     setIsLoading(true);
@@ -74,7 +76,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
 
   return (
     <div style={{ paddingBottom: '32px' }}>
-      <Header title={t.students} />
+      <Header title={t.students} rightAction={<button className="btn btn-primary" onClick={() => setIsAddStudentOpen(true)} style={{ minHeight: '36px', padding: '6px 10px', fontSize: '13px', gap: '4px' }}><IconPlus size={16} />Шәкірт қосу</button>} />
 
       <div className="screen-body">
         {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
@@ -267,7 +269,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
                           flexShrink: 0,
                         }}
                       >
-                        {initials}
+                        {student.hasPhoto ? <img src={studentApi.photoUrl(student.id)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} /> : initials}
                       </div>
 
                       <div style={{ minWidth: 0, flex: 1 }}>
@@ -373,7 +375,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
                         flexShrink: 0,
                       }}
                     >
-                      {initials}
+                      {student.hasPhoto ? <img src={studentApi.photoUrl(student.id)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} /> : initials}
                     </div>
 
                     <div style={{ minWidth: 0, flex: 1 }}>
@@ -457,6 +459,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
           </div>
         </Modal>
       )}
+      <AddStudentModal isOpen={isAddStudentOpen} onClose={() => setIsAddStudentOpen(false)} onSuccess={fetchStudents} />
     </div>
   );
 };

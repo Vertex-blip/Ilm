@@ -2,10 +2,17 @@ package kz.medrese.backend.mvp;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 class StudentService {
@@ -20,12 +27,16 @@ class StudentService {
     private final AuditRepository auditLogs;
     private final AuthService auth;
     private final AuditService audit;
+    private final PasswordEncoder passwords;
+
+    private static final long MAX_PHOTO_BYTES = 2L * 1024 * 1024;
+    private static final Set<String> PHOTO_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
 
     StudentService(UserRepository users, ProfileRepository profiles, GroupRepository groups,
                    TeacherGroupRepository teacherGroups, LessonRepository lessons,
                    ProgressRepository progress, NoteRepository notes, TaskRepository tasks,
                    AuditRepository auditLogs,
-                   AuthService auth, AuditService audit) {
+                   AuthService auth, AuditService audit, PasswordEncoder passwords) {
         this.users = users;
         this.profiles = profiles;
         this.groups = groups;
@@ -37,6 +48,7 @@ class StudentService {
         this.auditLogs = auditLogs;
         this.auth = auth;
         this.audit = audit;
+        this.passwords = passwords;
     }
 
     @Transactional(readOnly = true)
@@ -68,6 +80,34 @@ class StudentService {
     ApiDtos.StudentView one(Long id) {
         StudentProfile profile = authorize(id);
         return view(users.findById(id).orElseThrow(ApiFailure::missing), profile);
+    }
+
+    @Transactional
+    ApiDtos.StudentView create(ApiDtos.StudentCreate input) {
+        User actor = auth.current();
+        requireStaff(actor);
+        validateBreakdown(input.memorizedJuz(), input.reinforcedJuz(), input.needsRevisionJuz());
+        StudentGroup studentGroup = group(input.groupCode());
+
+        User student = new User();
+        student.email = "student-" + UUID.randomUUID() + "@ilm.invalid";
+        student.passwordHash = passwords.encode(UUID.randomUUID().toString());
+        student.fullName = input.fullName().trim();
+        student.mustChangePassword = false;
+        student.role = Role.STUDENT;
+        student.status = AccountStatus.ACTIVE;
+        users.save(student);
+
+        StudentProfile profile = new StudentProfile();
+        profile.userId = student.id;
+        profile.groupId = studentGroup.id;
+        profile.memorizedJuz = input.memorizedJuz();
+        profile.reinforcedJuz = input.reinforcedJuz();
+        profile.needsRevisionJuz = input.needsRevisionJuz();
+        profile.targetYears = input.targetYears();
+        profiles.save(profile);
+        audit.record(actor.id, "STUDENT_CREATED", "USER", student.id);
+        return view(student, profile);
     }
 
     @Transactional(readOnly = true)
@@ -118,12 +158,51 @@ class StudentService {
         User actor = auth.current();
         StudentProfile profile = authorize(studentId);
         User student = users.findById(studentId).orElseThrow(ApiFailure::missing);
+        validateBreakdown(input.memorizedJuz(), input.reinforcedJuz(), input.needsRevisionJuz());
         student.fullName = input.fullName().trim();
         profile.memorizedJuz = input.memorizedJuz();
+        profile.reinforcedJuz = input.reinforcedJuz();
+        profile.needsRevisionJuz = input.needsRevisionJuz();
+        profile.targetYears = input.targetYears();
         users.save(student);
         profiles.save(profile);
         audit.record(actor.id, "STUDENT_UPDATED", "USER", studentId);
         return view(student, profile);
+    }
+
+    @Transactional
+    ApiDtos.StudentView uploadPhoto(Long studentId, MultipartFile file) {
+        User actor = auth.current();
+        StudentProfile profile = authorize(studentId);
+        if (file == null || file.isEmpty()) throw ApiFailure.invalid("Photo is required");
+        if (file.getSize() > MAX_PHOTO_BYTES || !PHOTO_TYPES.contains(file.getContentType())) {
+            throw ApiFailure.invalid("Use a JPEG, PNG, or WebP photo no larger than 2 MB");
+        }
+        try {
+            profile.photoData = file.getBytes();
+        } catch (java.io.IOException exception) {
+            throw ApiFailure.invalid("Could not read the photo");
+        }
+        profile.photoContentType = file.getContentType();
+        profiles.save(profile);
+        audit.record(actor.id, "STUDENT_PHOTO_UPDATED", "USER", studentId);
+        return view(users.findById(studentId).orElseThrow(ApiFailure::missing), profile);
+    }
+
+    @Transactional(readOnly = true)
+    ResponseEntity<byte[]> photo(Long studentId) {
+        User actor = auth.current();
+        if (actor.role == Role.STUDENT) {
+            if (!actor.id.equals(studentId)) throw ApiFailure.forbidden();
+        } else {
+            requireStaff(actor);
+        }
+        StudentProfile profile = profile(studentId);
+        if (profile.photoData == null || profile.photoContentType == null) throw ApiFailure.missing();
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(profile.photoContentType))
+                .cacheControl(CacheControl.maxAge(java.time.Duration.ofHours(1)).cachePrivate())
+                .body(profile.photoData);
     }
 
     @Transactional
@@ -163,6 +242,12 @@ class StudentService {
         }
     }
 
+    private static void validateBreakdown(int memorizedJuz, int reinforcedJuz, int needsRevisionJuz) {
+        if (reinforcedJuz + needsRevisionJuz > memorizedJuz) {
+            throw ApiFailure.invalid("Reinforced and revision Juz cannot exceed memorized Juz");
+        }
+    }
+
     private ApiDtos.StudentView view(User user, StudentProfile profile) {
         String group = profile.groupId == null ? null : groups.findById(profile.groupId)
                 .orElseThrow(ApiFailure::missing).code;
@@ -171,6 +256,7 @@ class StudentService {
 
     private ApiDtos.StudentView view(User user, StudentProfile profile, String group) {
         return new ApiDtos.StudentView(user.id, user.email, user.fullName, user.status,
-                group, profile.memorizedJuz, profile.createdAt, profile.updatedAt);
+                group, profile.memorizedJuz, profile.reinforcedJuz, profile.needsRevisionJuz,
+                profile.targetYears, profile.photoData != null, profile.createdAt, profile.updatedAt);
     }
 }
