@@ -59,7 +59,7 @@ export const StudentQuranScreen: React.FC = () => {
     <div style={{ paddingBottom: '32px' }}>
       <Header title={t.progressTitle} />
 
-      <div style={{ padding: '16px' }}>
+      <div className="screen-body">
         {error && <ErrorBanner message={error} />}
 
         {/* Overall Progress Card */}

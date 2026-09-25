@@ -59,7 +59,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
     <div style={{ paddingBottom: '32px' }}>
       <Header title={t.students} />
 
-      <div style={{ padding: '16px' }}>
+      <div className="screen-body">
         {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
         {/* Group Quick Filter / Link */}
@@ -211,7 +211,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
               : t.pendingStudentsEmpty}
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div className="students-list-grid">
             {filteredList.map((student) => {
               const initials = student.fullName
                 .split(' ')

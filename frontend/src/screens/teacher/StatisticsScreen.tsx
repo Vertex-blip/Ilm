@@ -59,7 +59,7 @@ export const StatisticsScreen: React.FC = () => {
     <div style={{ paddingBottom: '40px' }}>
       <Header title={t.stats} />
 
-      <div style={{ padding: '16px' }}>
+      <div className="screen-body">
         {/* Period Selector Tabs */}
         <div
           style={{
@@ -113,14 +113,7 @@ export const StatisticsScreen: React.FC = () => {
         ) : (
           <>
             {/* Top 6 Metrics Grid */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(2, 1fr)',
-                gap: '10px',
-                marginBottom: '20px',
-              }}
-            >
+            <div className="stats-metrics-grid" style={{ marginBottom: '20px' }}>
               {/* Total students */}
               <div className="card" style={{ padding: '14px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>

@@ -78,7 +78,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
     <div style={{ paddingBottom: '32px' }}>
       <Header showGreeting={true} />
 
-      <div style={{ padding: '16px' }}>
+      <div className="screen-body">
         {error && <ErrorBanner message={error} />}
 
         {/* Group Badge */}

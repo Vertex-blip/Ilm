@@ -324,7 +324,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
         onBack={onBack}
       />
 
-      <div style={{ padding: '16px' }}>
+      <div className="screen-body">
         {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
         {/* View Mode Toggle: [ 📋 Күндік жазба ] [ 📑 Апталық кесте ] */}
@@ -621,7 +621,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
                 {students.length === 0 ? t.groupNoActiveStudents : t.groupNoMatchingStudents}
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div className="group-students-grid">
                 {visibleStudents.map((student, idx) => {
                   const initials = student.fullName
                     .split(' ')
@@ -724,7 +724,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
                       </div>
 
                       {/* TWO SEPARATE SECTIONS: Жаттау (Хифз) & Қайталау (Тикрар) */}
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '8px' }}>
+                      <div className="student-tasks-container">
                         {/* 1. ЖАТТАУ (ХИФЗ) */}
                         <div
                           style={{

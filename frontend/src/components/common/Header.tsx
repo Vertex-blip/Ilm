@@ -52,6 +52,9 @@ export const Header: React.FC<HeaderProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           minHeight: '40px',
+          maxWidth: '1440px',
+          margin: '0 auto',
+          width: '100%',
         }}
       >
         {/* Left Side */}

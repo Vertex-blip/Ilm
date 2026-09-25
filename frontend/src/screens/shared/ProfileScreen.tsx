@@ -27,7 +27,7 @@ export const ProfileScreen: React.FC = () => {
     <div style={{ paddingBottom: '40px' }}>
       <Header title={t.profile} />
 
-      <div style={{ padding: '16px' }}>
+      <div className="screen-body">
         {/* User Card */}
         <div
           className="card"

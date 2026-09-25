@@ -80,7 +80,7 @@ const MainContent: React.FC = () => {
   // 1. Unauthenticated -> Login / Register
   if (!user) {
     return (
-      <div className="app-container">
+      <div className="app-container" style={{ maxWidth: '460px' }}>
         {authMode === 'login' ? (
           <LoginScreen onSwitchToRegister={() => setAuthMode('register')} />
         ) : (
@@ -93,7 +93,7 @@ const MainContent: React.FC = () => {
   // 2. Pending account status
   if (user.status === 'PENDING') {
     return (
-      <div className="app-container">
+      <div className="app-container" style={{ maxWidth: '520px' }}>
         <PendingScreen />
       </div>
     );
@@ -102,18 +102,24 @@ const MainContent: React.FC = () => {
   // 3. Blocked account status
   if (user.status === 'BLOCKED') {
     return (
-      <div className="app-container">
+      <div className="app-container" style={{ maxWidth: '520px' }}>
         <BlockedScreen />
       </div>
     );
   }
-  if (user.mustChangePassword) return <ChangePasswordScreen />;
+  if (user.mustChangePassword) {
+    return (
+      <div className="app-container" style={{ maxWidth: '520px' }}>
+        <ChangePasswordScreen />
+      </div>
+    );
+  }
 
   // 4. Role: STUDENT
   if (user.role === 'STUDENT') {
     return (
       <div className="app-container">
-        <div style={{ flex: 1, overflowY: 'auto' }}>
+        <div className="main-content-scroll" style={{ flex: 1, overflowY: 'auto' }}>
           {studentTab === 'home' && (
             <StudentHomeScreen
               onNavigateTab={(tab) => setStudentTab(tab)}
@@ -131,8 +137,14 @@ const MainContent: React.FC = () => {
   // 5. Role: TEACHER or ADMIN
   return (
     <div className="app-container">
-      {user.role === 'ADMIN' && <button className="btn btn-secondary" onClick={() => setAdminTeachers(!adminTeachers)}>{adminTeachers ? t.home : t.teachersTitle}</button>}
-      <div style={{ flex: 1, overflowY: 'auto' }}>
+      {user.role === 'ADMIN' && (
+        <div style={{ maxWidth: '1440px', margin: '8px auto', padding: '0 16px', width: '100%' }}>
+          <button className="btn btn-secondary" onClick={() => setAdminTeachers(!adminTeachers)}>
+            {adminTeachers ? t.home : t.teachersTitle}
+          </button>
+        </div>
+      )}
+      <div className="main-content-scroll" style={{ flex: 1, overflowY: 'auto' }}>
         {adminTeachers && user.role === 'ADMIN' ? <TeachersScreen /> : <>
         {/* Subscreens take precedence */}
         {teacherSubScreen.type === 'group' && (

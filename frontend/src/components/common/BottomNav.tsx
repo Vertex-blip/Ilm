@@ -33,65 +33,20 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
   const items = isTeacher ? teacherItems : studentItems;
 
   return (
-    <nav
-      className="safe-bottom"
-      style={{
-        position: 'sticky',
-        bottom: 0,
-        backgroundColor: 'var(--color-surface)',
-        borderTop: '1px solid var(--color-border)',
-        display: 'flex',
-        justifyContent: 'space-around',
-        alignItems: 'center',
-        paddingTop: '8px',
-        paddingBottom: 'max(10px, var(--tg-safe-bottom))',
-        paddingLeft: 'var(--tg-safe-left)',
-        paddingRight: 'var(--tg-safe-right)',
-        zIndex: 40,
-        boxShadow: '0 -2px 8px rgba(0, 0, 0, 0.03)',
-      }}
-    >
+    <nav className="safe-bottom bottom-nav-bar">
       {items.map((item) => {
         const isActive = activeTab === item.id;
         return (
           <button
             key={item.id}
             onClick={() => onChangeTab(item.id)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              outline: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '4px',
-              padding: '6px 12px',
-              minWidth: '64px',
-              color: isActive ? 'var(--color-primary)' : 'var(--color-text-muted)',
-              transition: 'color var(--transition-fast)',
-            }}
+            className={`bottom-nav-item ${isActive ? 'active' : ''}`}
             aria-label={item.label}
           >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transform: isActive ? 'scale(1.06)' : 'scale(1)',
-                transition: 'transform var(--transition-fast)',
-              }}
-            >
+            <div className="bottom-nav-icon">
               {item.icon}
             </div>
-            <span
-              style={{
-                fontSize: '11.5px',
-                fontWeight: isActive ? 600 : 500,
-                letterSpacing: '-0.01em',
-              }}
-            >
+            <span className="bottom-nav-label">
               {item.label}
             </span>
           </button>

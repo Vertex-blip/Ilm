@@ -172,7 +172,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
         }
       />
 
-      <div style={{ padding: '16px' }}>
+      <div className="screen-body">
         {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
         {/* Student Profile Card */}

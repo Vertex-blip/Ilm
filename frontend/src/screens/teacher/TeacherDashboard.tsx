@@ -76,7 +76,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
     <div style={{ paddingBottom: '24px' }}>
       <Header showGreeting={true} />
 
-      <div style={{ padding: '16px' }}>
+      <div className="screen-body">
         {error && <ErrorBanner message={error} />}
 
         {/* Today's Results Section */}
@@ -100,13 +100,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
           {isLoading ? (
             <LoadingSpinner message={t.dataLoadingMsg} />
           ) : (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(2, 1fr)',
-                gap: '10px',
-              }}
-            >
+            <div className="dashboard-stats-grid">
               {/* Total students */}
               <div
                 className="card"
@@ -320,7 +314,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
             </button>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div className="dashboard-groups-grid">
             {/* GROUP_1 Card */}
             {assignedGroups.includes('GROUP_1') &&
             <div

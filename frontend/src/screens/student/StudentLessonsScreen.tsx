@@ -55,7 +55,7 @@ export const StudentLessonsScreen: React.FC = () => {
     <div style={{ paddingBottom: '32px' }}>
       <Header title={t.lessons} />
 
-      <div style={{ padding: '16px' }}>
+      <div className="screen-body">
         {error && <ErrorBanner message={error} />}
 
         {isLoading ? (
