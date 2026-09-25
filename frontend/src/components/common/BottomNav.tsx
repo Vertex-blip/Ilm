@@ -1,9 +1,9 @@
 import React from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
-import { IconHome, IconUsers, IconChart, IconUser, IconBook } from './Icons';
+import { IconHome, IconUsers, IconChart, IconUser, IconBook, IconNote } from './Icons';
 
-export type ActiveTab = 'home' | 'students' | 'stats' | 'profile' | 'lessons' | 'quran';
+export type ActiveTab = 'home' | 'students' | 'lessons' | 'stats' | 'profile' | 'quran';
 
 interface BottomNavProps {
   activeTab: ActiveTab;
@@ -17,17 +17,17 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
   const isTeacher = user?.role === 'TEACHER' || user?.role === 'ADMIN';
 
   const teacherItems: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'home', label: t.home, icon: <IconHome size={22} /> },
-    { id: 'students', label: t.students, icon: <IconUsers size={22} /> },
-    { id: 'stats', label: t.stats, icon: <IconChart size={22} /> },
-    { id: 'profile', label: t.profile, icon: <IconUser size={22} /> },
+    { id: 'home', label: 'Басты бет', icon: <IconHome size={20} /> },
+    { id: 'students', label: 'Шәкірттер', icon: <IconUsers size={20} /> },
+    { id: 'lessons', label: 'Тапсырмалар', icon: <IconNote size={20} /> },
+    { id: 'stats', label: 'Статистика', icon: <IconChart size={20} /> },
   ];
 
   const studentItems: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'home', label: t.home, icon: <IconHome size={22} /> },
-    { id: 'lessons', label: t.lessons, icon: <IconBook size={22} /> },
-    { id: 'quran', label: t.quran, icon: <IconChart size={22} /> },
-    { id: 'profile', label: t.profile, icon: <IconUser size={22} /> },
+    { id: 'home', label: t.home, icon: <IconHome size={20} /> },
+    { id: 'lessons', label: t.lessons, icon: <IconBook size={20} /> },
+    { id: 'quran', label: t.quran, icon: <IconChart size={20} /> },
+    { id: 'profile', label: t.profile, icon: <IconUser size={20} /> },
   ];
 
   const items = isTeacher ? teacherItems : studentItems;
