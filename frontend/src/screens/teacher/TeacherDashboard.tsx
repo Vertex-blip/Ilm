@@ -57,12 +57,15 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
     };
   }, []);
 
-  // Format today's date (e.g. 20 қыркүйек, 2026)
-  const todayDateString = new Intl.DateTimeFormat(language === 'kk' ? 'kk-KZ' : 'ru-RU', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date());
+  // Format today's date (e.g. 25 қыркүйек, 2026)
+  const todayDateString = (() => {
+    const now = new Date();
+    if (language === 'kk') {
+      const months = ['қаңтар', 'ақпан', 'наурыз', 'сәуір', 'мамыр', 'маусым', 'шілде', 'тамыз', 'қыркүйек', 'қазан', 'қараша', 'желтоқсан'];
+      return `${now.getDate()} ${months[now.getMonth()]}, ${now.getFullYear()}`;
+    }
+    return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+  })();
 
   const totalStudents = stats?.totalStudents || 0;
   const completedToday = stats?.today?.COMPLETED || 0;
