@@ -1,7 +1,9 @@
 package kz.medrese.backend.mvp;
 
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,8 +50,18 @@ class StudentService {
     List<ApiDtos.StudentView> list() {
         User actor = auth.current();
         requireStaff(actor);
-        return users.findByRoleOrderByIdAsc(Role.STUDENT).stream()
-                .map(student -> view(student, profile(student.id))).toList();
+        List<User> studentUsers = users.findByRoleOrderByIdAsc(Role.STUDENT);
+        List<Long> ids = studentUsers.stream().map(user -> user.id).toList();
+        Map<Long, StudentProfile> profileByUser = profiles.findByUserIdIn(ids).stream()
+                .collect(Collectors.toMap(profile -> profile.userId, Function.identity()));
+        Map<Long, String> groupById = groups.findAll().stream()
+                .collect(Collectors.toMap(group -> group.id, group -> group.code));
+        return studentUsers.stream().map(student -> {
+            StudentProfile studentProfile = profileByUser.get(student.id);
+            if (studentProfile == null) throw ApiFailure.missing();
+            String groupCode = studentProfile.groupId == null ? null : groupById.get(studentProfile.groupId);
+            return view(student, studentProfile, groupCode);
+        }).toList();
     }
 
     @Transactional(readOnly = true)
@@ -154,6 +166,10 @@ class StudentService {
     private ApiDtos.StudentView view(User user, StudentProfile profile) {
         String group = profile.groupId == null ? null : groups.findById(profile.groupId)
                 .orElseThrow(ApiFailure::missing).code;
+        return view(user, profile, group);
+    }
+
+    private ApiDtos.StudentView view(User user, StudentProfile profile, String group) {
         return new ApiDtos.StudentView(user.id, user.email, user.fullName, user.status,
                 group, profile.memorizedJuz, profile.createdAt, profile.updatedAt);
     }

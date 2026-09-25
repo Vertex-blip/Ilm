@@ -26,6 +26,7 @@ interface ProfileRepository extends JpaRepository<StudentProfile, Long> {
     List<StudentProfile> findByGroupId(Long groupId);
     long countByGroupId(Long groupId);
     void deleteByUserId(Long userId);
+    List<StudentProfile> findByUserIdIn(List<Long> userIds);
 }
 
 interface TeacherGroupRepository extends JpaRepository<TeacherGroup, Long> {
@@ -48,6 +49,7 @@ interface ProgressRepository extends JpaRepository<QuranProgress, Long> {
     long countByStudentId(Long studentId);
     void deleteByStudentId(Long studentId);
     Optional<QuranProgress> findFirstByStudentIdAndDateAndTypeOrderByIdDesc(Long studentId, LocalDate date, ProgressType type);
+    List<QuranProgress> findByDateOrderByStudentIdAscIdAsc(LocalDate date);
 }
 
 interface NoteRepository extends JpaRepository<TeacherNote, Long> {

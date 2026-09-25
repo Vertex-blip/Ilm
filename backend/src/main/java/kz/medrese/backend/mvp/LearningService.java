@@ -81,6 +81,14 @@ class LearningService {
                 .map(LearningService::progressView).toList();
     }
 
+    @Transactional(readOnly = true)
+    List<ApiDtos.ProgressView> journal(LocalDate date) {
+        StudentService.requireStaff(auth.current());
+        validateDate(date);
+        return progress.findByDateOrderByStudentIdAscIdAsc(date).stream()
+                .map(LearningService::progressView).toList();
+    }
+
     @Transactional
     ApiDtos.ProgressView createProgress(Long studentId, ApiDtos.ProgressInput input) {
         User actor = auth.current();

@@ -48,6 +48,12 @@ export const learningApi = {
     });
   },
 
+  getQuranJournal: async (date: string): Promise<ProgressView[]> => {
+    return request<ProgressView[]>(`/api/students/quran-journal?date=${encodeURIComponent(date)}`, {
+      method: 'GET',
+    });
+  },
+
   createQuranProgress: async (
     studentId: number,
     payload: ProgressInputPayload

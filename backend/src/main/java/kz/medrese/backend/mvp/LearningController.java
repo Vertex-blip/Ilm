@@ -28,6 +28,10 @@ class LearningController {
     @GetMapping("/{id}/quran-progress") List<ApiDtos.ProgressView> progress(@PathVariable Long id) {
         return learning.studentProgress(id);
     }
+    @GetMapping("/quran-journal") List<ApiDtos.ProgressView> journal(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return learning.journal(date);
+    }
     @PostMapping("/{id}/quran-progress") ResponseEntity<ApiDtos.ProgressView> createProgress(
             @PathVariable Long id, @Valid @RequestBody ApiDtos.ProgressInput input) {
         return ResponseEntity.status(HttpStatus.CREATED).body(learning.createProgress(id, input));

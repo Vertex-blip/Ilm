@@ -25,18 +25,16 @@ export const TeacherQuranScreen: React.FC = () => {
     try {
       const list = (await studentApi.getStudentsList()).filter((student) => student.status === 'ACTIVE');
       setStudents(list);
-      const progressLists = await Promise.all(list.map((student) => learningApi.getStudentQuranProgress(student.id)));
-      setEntries(progressLists.flat());
+      setEntries(await learningApi.getQuranJournal(date));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Күндік журнал жүктелмеді');
     } finally { setLoading(false); }
-  }, []);
+  }, [date]);
 
   useEffect(() => { void load(); }, [load]);
 
   const visible = useMemo(() => students.filter((student) => group === 'ALL' || student.groupCode === group), [students, group]);
-  const daily = useMemo(() => entries.filter((entry) => entry.date === date), [entries, date]);
-  const findEntry = (studentId: number, type: ProgressType) => daily.find((entry) => entry.studentId === studentId && entry.type === type);
+  const findEntry = (studentId: number, type: ProgressType) => entries.find((entry) => entry.studentId === studentId && entry.type === type);
   const formattedDate = new Intl.DateTimeFormat('kk-KZ', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
 
   const journalCell = (student: StudentView, type: ProgressType) => {
