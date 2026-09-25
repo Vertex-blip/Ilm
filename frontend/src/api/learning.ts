@@ -24,6 +24,12 @@ export const learningApi = {
     });
   },
 
+  getLessonsByDate: async (date: string): Promise<LessonView[]> => {
+    return request<LessonView[]>(`/api/students/lessons?date=${encodeURIComponent(date)}`, {
+      method: 'GET',
+    });
+  },
+
   saveLesson: async (
     studentId: number,
     date: string,

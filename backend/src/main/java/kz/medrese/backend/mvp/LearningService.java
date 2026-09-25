@@ -44,6 +44,13 @@ class LearningService {
         return lessons.findByStudentIdOrderByDateDesc(studentId).stream().map(LearningService::lessonView).toList();
     }
 
+    @Transactional(readOnly = true)
+    List<ApiDtos.LessonView> lessonsByDate(LocalDate date) {
+        StudentService.requireStaff(auth.current());
+        validateDate(date);
+        return lessons.findByDate(date).stream().map(LearningService::lessonView).toList();
+    }
+
     @Transactional
     ApiDtos.LessonView putLesson(Long studentId, LocalDate date, ApiDtos.LessonInput input) {
         User actor = auth.current();

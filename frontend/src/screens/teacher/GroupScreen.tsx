@@ -100,21 +100,16 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
       );
       setStudents(filtered);
 
-      // 2. Load daily lessons for attendance
+      // 2. Load daily lessons for attendance in one single call
       const statusMap: Record<number, LessonStatus> = {};
-      await Promise.all(
-        filtered.map(async (student) => {
-          try {
-            const lessons = await learningApi.getStudentLessons(student.id);
-            const found = lessons.find((l) => l.date === selectedDate);
-            if (found) {
-              statusMap[student.id] = found.status;
-            }
-          } catch {
-            // Ignore individual lesson fetch errors
-          }
-        })
-      );
+      try {
+        const todayLessons = await learningApi.getLessonsByDate(selectedDate);
+        todayLessons.forEach((l) => {
+          statusMap[l.studentId] = l.status;
+        });
+      } catch {
+        // Fallback or ignore
+      }
       setLessonStatuses(statusMap);
 
       // 3. Load Quran progress entries for selected date

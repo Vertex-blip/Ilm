@@ -39,6 +39,7 @@ interface TeacherGroupRepository extends JpaRepository<TeacherGroup, Long> {
 interface LessonRepository extends JpaRepository<DailyLesson, Long> {
     Optional<DailyLesson> findByStudentIdAndDate(Long studentId, LocalDate date);
     List<DailyLesson> findByStudentIdOrderByDateDesc(Long studentId);
+    List<DailyLesson> findByDate(LocalDate date);
     List<DailyLesson> findByDateBetween(LocalDate start, LocalDate end);
     List<DailyLesson> findByStudentIdAndDateBetween(Long studentId, LocalDate start, LocalDate end);
     void deleteByStudentId(Long studentId);

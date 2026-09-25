@@ -21,6 +21,10 @@ class LearningController {
     @PutMapping("/{id}/lessons/{date}") ApiDtos.LessonView lesson(@PathVariable Long id,
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @Valid @RequestBody ApiDtos.LessonInput input) { return learning.putLesson(id, date, input); }
+    @GetMapping("/lessons") List<ApiDtos.LessonView> lessonsByDate(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return learning.lessonsByDate(date);
+    }
 
     @GetMapping("/me/quran-progress") List<ApiDtos.ProgressView> ownProgress() {
         return learning.ownProgress();
