@@ -1,21 +1,9 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import type { UserView, LoginPayload, RegisterPayload } from '../types/api';
 import { authApi } from '../api/auth';
 import { ApiError } from '../api/client';
 import { sessionManager, isSessionOrAbortError } from '../api/sessionManager';
-
-interface AuthContextType {
-  user: UserView | null;
-  isLoading: boolean;
-  error: string | null;
-  login: (payload: LoginPayload) => Promise<UserView>;
-  register: (payload: RegisterPayload) => Promise<UserView>;
-  logout: () => Promise<void>;
-  refreshUser: () => Promise<void>;
-  clearError: () => void;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+import { AuthContext } from './authContextValue';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserView | null>(null);
@@ -34,6 +22,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       sessionManager.syncUser(currentUser);
       setUser(currentUser);
+      setIsLoading(false);
     } catch (err) {
       if (!sessionManager.isCurrentGeneration(requestGen) || isSessionOrAbortError(err)) {
         return;
@@ -43,12 +32,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (err.status === 401 || err.status === 403) {
           sessionManager.syncUser(null);
           setUser(null);
+          setIsLoading(false);
         } else {
           setError(err.message);
         }
       } else {
         sessionManager.syncUser(null);
         setUser(null);
+        setIsLoading(false);
       }
     } finally {
       if (sessionManager.isCurrentGeneration(requestGen)) {
@@ -57,9 +48,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  useEffect(() => sessionManager.onExpired(() => {
+    setUser(null);
+    setError(null);
+    setIsLoading(false);
+  }), []);
+
   useEffect(() => {
-    refreshUser();
-  }, [refreshUser]);
+    let active = true;
+    const requestGen = sessionManager.getGeneration();
+    authApi.me().then((currentUser) => {
+      if (!active || !sessionManager.isCurrentGeneration(requestGen)) return;
+      sessionManager.syncUser(currentUser);
+      setUser(currentUser);
+    }).catch((err: unknown) => {
+      if (!active || !sessionManager.isCurrentGeneration(requestGen) || isSessionOrAbortError(err)) return;
+      if (err instanceof ApiError && err.status !== 401 && err.status !== 403) {
+        setError(err.message);
+        return;
+      }
+      sessionManager.syncUser(null);
+      setUser(null);
+    }).finally(() => {
+      if (active && sessionManager.isCurrentGeneration(requestGen)) setIsLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
 
   const login = async (payload: LoginPayload): Promise<UserView> => {
     setError(null);
@@ -136,12 +150,4 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       {children}
     </AuthContext.Provider>
   );
-};
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
 };

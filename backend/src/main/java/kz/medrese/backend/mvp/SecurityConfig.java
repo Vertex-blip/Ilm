@@ -8,7 +8,9 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -20,6 +22,7 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfException;
 
 @Configuration
 @EnableWebSecurity
@@ -66,7 +69,14 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/auth/change-password").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/teacher/groups").hasRole("TEACHER")
+                .requestMatchers(HttpMethod.GET, "/api/teacher/profile", "/api/teacher/profile/avatar").hasRole("TEACHER")
+                .requestMatchers(HttpMethod.POST, "/api/teacher/profile/avatar").hasRole("TEACHER")
+                .requestMatchers(HttpMethod.DELETE, "/api/teacher/profile/avatar").hasRole("TEACHER")
                 .requestMatchers(HttpMethod.POST, "/api/ai/chat").hasRole("TEACHER")
+                .requestMatchers(HttpMethod.GET, "/api/ai/conversations", "/api/ai/conversations/*").hasRole("TEACHER")
+                .requestMatchers(HttpMethod.POST, "/api/ai/conversations").hasRole("TEACHER")
+                .requestMatchers(HttpMethod.POST, "/api/ai/conversations/*/cancel").hasRole("TEACHER")
+                .requestMatchers(HttpMethod.GET, "/api/students/me/study-plans").hasRole("STUDENT")
                 .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/students/me").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/students/me/lessons", "/api/students/me/quran-progress", "/api/students/me/tasks",
                         "/api/stats/me").hasRole("STUDENT")
@@ -83,17 +93,35 @@ class SecurityConfig {
                         "/api/admin/users/*/role").hasRole("ADMIN")
                 .anyRequest().denyAll())
             .exceptionHandling(errors -> errors
-                    .authenticationEntryPoint((request, response, exception) -> deny(response))
-                    .accessDeniedHandler((request, response, exception) -> deny(response)))
+                    .authenticationEntryPoint((request, response, exception) ->
+                            error(response, 401, "Unauthorized", "Session expired", "SESSION_EXPIRED"))
+                    .accessDeniedHandler((request, response, exception) -> {
+                        Authentication current = SecurityContextHolder.getContext().getAuthentication();
+                        boolean authenticated = current != null && current.isAuthenticated()
+                                && !(current instanceof AnonymousAuthenticationToken);
+                        boolean publicAuth = request.getRequestURI().equals("/api/auth/login")
+                                || request.getRequestURI().equals("/api/auth/register");
+                        if (!authenticated && !publicAuth) {
+                            error(response, 401, "Unauthorized", "Session expired", "SESSION_EXPIRED");
+                        } else if (exception instanceof CsrfException) {
+                            error(response, 403, "Forbidden", "Refresh the security token and try again", "CSRF_INVALID");
+                        } else {
+                            error(response, 403, "Forbidden", "Access denied", "ACCESS_DENIED");
+                        }
+                    }))
+            .requestCache(cache -> cache.disable())
             .addFilterBefore(new ActiveAccountFilter(users, details), AuthorizationFilter.class)
+            .logout(logout -> logout.disable())
             .formLogin(form -> form.disable())
             .httpBasic(basic -> basic.disable());
         return http.build();
     }
 
-    private static void deny(HttpServletResponse response) throws IOException {
-        response.setStatus(403);
+    static void error(HttpServletResponse response, int status, String error, String message, String code) throws IOException {
+        response.setStatus(status);
         response.setContentType("application/json");
-        response.getWriter().write("{\"status\":403,\"error\":\"Forbidden\",\"message\":\"Access denied\"}");
+        response.setHeader("Cache-Control", "no-store");
+        response.getWriter().write("{\"status\":" + status + ",\"error\":\"" + error
+                + "\",\"message\":\"" + message + "\",\"code\":\"" + code + "\"}");
     }
 }

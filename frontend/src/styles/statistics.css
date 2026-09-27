@@ -1,0 +1,31 @@
+.stats-period { display: flex; gap: 8px; margin-bottom: 16px; }
+.stats-period .btn { min-width: 120px; }
+.stats-explanation { color: var(--color-text-secondary); font-size: 13px; margin: 0 0 18px; line-height: 1.6; }
+.stats-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.stats-metric { display: flex; flex-direction: column; gap: 6px; padding: 16px; }
+.stats-metric span { font-size: 13px; color: var(--color-text-secondary); }
+.stats-metric strong { font-size: 26px; color: var(--color-primary); }
+.stats-metric small { font-size: 12px; color: var(--color-text-muted); }
+.stats-section { padding: 18px; margin-bottom: 18px; }
+.stats-section h3 { font-size: 16px; margin-bottom: 18px; }
+.stats-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
+.stats-results > div { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.stats-results strong { margin-left: auto; font-size: 18px; }
+.stats-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.stats-trend { display: flex; align-items: flex-end; height: 180px; gap: 4px; padding-top: 10px; margin-bottom: 34px; }
+.stats-trend-day { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; flex: 1; position: relative; min-width: 0; }
+.stats-trend-bar { display: flex; flex-direction: column; overflow: hidden; border-radius: 3px 3px 0 0; max-width: 60px; width: 100%; margin: 0 auto; }
+.stats-trend-bar span { min-height: 1px; }
+.stats-trend-day small { position: absolute; top: calc(100% + 8px); left: 0; right: 0; text-align: center; color: var(--color-text-muted); font-size: 10px; }
+.stats-table-details summary { cursor: pointer; color: var(--color-primary); font-size: 13px; }
+.stats-table-scroll { overflow-x: auto; margin-top: 12px; }
+.stats-table-scroll table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.stats-table-scroll th, .stats-table-scroll td { text-align: left; padding: 9px; border-bottom: 1px solid var(--color-border); }
+.stats-summary { padding: 16px; background: var(--color-primary-light); color: var(--color-primary-dark); border-radius: var(--radius-md); font-size: 14px; }
+@media (max-width: 520px) {
+  .stats-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats-metric:last-child { grid-column: 1 / -1; }
+  .stats-results { grid-template-columns: 1fr; }
+  .stats-trend { gap: 2px; }
+  .stats-trend-day small { font-size: 8px; }
+}

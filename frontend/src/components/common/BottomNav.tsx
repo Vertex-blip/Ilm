@@ -1,6 +1,6 @@
 import React from 'react';
-import { useLanguage } from '../../context/LanguageContext';
-import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/useLanguage';
+import { useAuth } from '../../context/useAuth';
 import { IconHome, IconUsers, IconChart, IconUser, IconBook, IconMessage } from './Icons';
 
 export type ActiveTab = 'home' | 'students' | 'stats' | 'ai' | 'profile' | 'lessons' | 'quran';
@@ -34,7 +34,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
   const items = isTeacher ? teacherItems : studentItems;
 
   return (
-    <nav className="safe-bottom bottom-nav-bar">
+    <nav className="bottom-nav-bar" aria-label={t.appName}>
       {items.map((item) => {
         const isActive = activeTab === item.id;
         return (
@@ -43,6 +43,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
             onClick={() => onChangeTab(item.id)}
             className={`bottom-nav-item ${isActive ? 'active' : ''}`}
             aria-label={item.label}
+            aria-current={isActive ? 'page' : undefined}
+            type="button"
           >
             <div className="bottom-nav-icon">
               {item.icon}

@@ -165,6 +165,7 @@ export interface ApiErrorResponse {
   status: number;
   error: string;
   message: string;
+  code?: string;
 }
 
 export interface AiChatResponse {
@@ -173,4 +174,27 @@ export interface AiChatResponse {
   actions: string[];
   model: string;
   readyToConfirm: boolean;
+  conversationId: string;
+  pendingAction: AiPendingAction | null;
+  replayed: boolean;
+}
+
+export interface AiPendingAction {
+  id: string;
+  title: string;
+  summary: string;
+  expiresAt: string;
+}
+
+export interface AiConversationSummary {
+  id: string;
+  title: string;
+  language: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiConversation extends AiConversationSummary {
+  messages: { id: number; role: 'user' | 'assistant'; content: string; createdAt: string }[];
+  pendingAction: AiPendingAction | null;
 }

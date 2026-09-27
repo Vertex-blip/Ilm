@@ -1,271 +1,91 @@
-import React, { useState, useEffect } from 'react';
-import { useLanguage } from '../../context/LanguageContext';
+import React, { useEffect, useState } from 'react';
+import { useLanguage } from '../../context/useLanguage';
 import { Header } from '../../components/common/Header';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
-import { statsApi } from '../../api/stats';
-import type { StaffSummary } from '../../types/api';
-import { IconUsers, IconCheck } from '../../components/common/Icons';
+import { statsApi, type StaffStatistics } from '../../api/stats';
+import type { LessonStatus } from '../../types/api';
+import '../../styles/statistics.css';
 
 export const StatisticsScreen: React.FC = () => {
-  const { t } = useLanguage();
-
-  const [stats, setStats] = useState<StaffSummary | null>(null);
+  const { t, language } = useLanguage();
+  const kk = language === 'kk';
+  const [stats, setStats] = useState<StaffStatistics | null>(null);
   const [period, setPeriod] = useState<'week' | 'month'>('week');
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    let mounted = true;
-    const fetchStats = async () => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const data = await statsApi.getStaffSummary();
-        if (mounted) setStats(data);
-      } catch (err: unknown) {
-        if (mounted) {
-          const msg = err instanceof Error ? err.message : t.statsLoadError;
-          setError(msg);
-        }
-      } finally {
-        if (mounted) setIsLoading(false);
-      }
-    };
-    fetchStats();
-    return () => {
-      mounted = false;
-    };
-  }, []);
+    let active = true;
+    statsApi.getStaffSummary().then(data => { if (active) setStats(data); })
+      .catch(e => { if (active) setError(e instanceof Error ? e.message : t.statsLoadError); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [t.statsLoadError]);
 
-  const totalStudents = stats?.totalStudents || 0;
-  const periodCounts = period === 'week' ? stats?.week : stats?.month;
+  const metrics = period === 'week' ? stats?.weekMetrics : stats?.monthMetrics;
+  const counts = stats?.[period];
+  const statuses: Array<{ key: LessonStatus; label: string; color: string }> = [
+    { key: 'COMPLETED', label: t.completed, color: 'var(--color-status-completed)' },
+    { key: 'PARTIAL', label: t.partial, color: 'var(--color-status-partial)' },
+    { key: 'NOT_COMPLETED', label: t.notCompleted, color: 'var(--color-status-not-completed)' },
+    { key: 'ABSENT', label: t.absent, color: 'var(--color-status-absent)' },
+  ];
+  const dateLabel = (date: string) => new Intl.DateTimeFormat(kk ? 'kk-KZ' : 'ru-RU', { day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00`));
+  const maximum = Math.max(1, ...(metrics?.daily.map(day => day.total) ?? []));
 
-  const completed = periodCounts?.COMPLETED || 0;
-  const partial = periodCounts?.PARTIAL || 0;
-  const notCompleted = periodCounts?.NOT_COMPLETED || 0;
-  const absent = periodCounts?.ABSENT || 0;
-  const totalMarks = completed + partial + notCompleted + absent;
+  return <div>
+    <Header title={t.stats} />
+    <div className="screen-body">
+      <div className="stats-period" aria-label={kk ? 'Есеп кезеңі' : 'Период отчёта'}>
+        <button className={`btn ${period === 'week' ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={period === 'week'} onClick={() => setPeriod('week')}>{t.byWeek}</button>
+        <button className={`btn ${period === 'month' ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={period === 'month'} onClick={() => setPeriod('month')}>{t.byMonth}</button>
+      </div>
+      {error && <ErrorBanner message={error} />}
+      {loading ? <LoadingSpinner message={t.statsLoadingMsg} /> : stats && metrics ? <>
+        <p className="stats-explanation">{dateLabel(metrics.fromDate)} — {dateLabel(metrics.toDate)}. {kk
+          ? 'Нәтижелер сабақ жазбалары бойынша есептеледі: бір шәкірт әр күнде бөлек есепке алынады.'
+          : 'Результаты считаются по записям занятий: один ученик учитывается отдельно за каждый день.'}</p>
 
-  const attendanceRate =
-    totalMarks > 0
-      ? Math.round(((completed + partial * 0.5) / totalMarks) * 100)
-      : 0;
-
-  // Chart data calculation
-  const maxBarValue = Math.max(1, completed, partial, notCompleted, absent);
-
-  return (
-    <div style={{ paddingBottom: '40px' }}>
-      <Header title={t.stats} />
-
-      <div className="screen-body">
-        {/* Period Selector Tabs */}
-        <div
-          style={{
-            display: 'flex',
-            backgroundColor: 'var(--color-surface-subtle)',
-            borderRadius: 'var(--radius-md)',
-            padding: '4px',
-            marginBottom: '18px',
-          }}
-        >
-          <button
-            onClick={() => setPeriod('week')}
-            style={{
-              flex: 1,
-              padding: '8px 12px',
-              border: 'none',
-              borderRadius: 'var(--radius-sm)',
-              backgroundColor: period === 'week' ? 'var(--color-surface)' : 'transparent',
-              color: period === 'week' ? 'var(--color-primary)' : 'var(--color-text-secondary)',
-              fontWeight: period === 'week' ? 600 : 500,
-              fontSize: '13.5px',
-              cursor: 'pointer',
-              boxShadow: period === 'week' ? 'var(--shadow-sm)' : 'none',
-            }}
-          >
-            {t.byWeek}
-          </button>
-          <button
-            onClick={() => setPeriod('month')}
-            style={{
-              flex: 1,
-              padding: '8px 12px',
-              border: 'none',
-              borderRadius: 'var(--radius-sm)',
-              backgroundColor: period === 'month' ? 'var(--color-surface)' : 'transparent',
-              color: period === 'month' ? 'var(--color-primary)' : 'var(--color-text-secondary)',
-              fontWeight: period === 'month' ? 600 : 500,
-              fontSize: '13.5px',
-              cursor: 'pointer',
-              boxShadow: period === 'month' ? 'var(--shadow-sm)' : 'none',
-            }}
-          >
-            {t.byMonth}
-          </button>
+        <div className="stats-overview">
+          <div className="card stats-metric"><span>{t.totalStudents}</span><strong>{stats.totalStudents}</strong><small>{kk ? 'Тағайындалған топтарда' : 'В назначенных группах'}</small></div>
+          <div className="card stats-metric"><span>{kk ? 'Сабақ жазбалары' : 'Записи занятий'}</span><strong>{metrics.lessonRecords}</strong><small>{kk ? 'Таңдалған кезеңде' : 'За выбранный период'}</small></div>
+          <div className="card stats-metric"><span>{t.attendanceRate}</span><strong>{metrics.lessonRecords ? `${metrics.attendanceRate}%` : '—'}</strong><small>{metrics.attendedRecords} / {metrics.lessonRecords} {kk ? 'жазба' : 'записей'}</small></div>
         </div>
 
-        {error && <ErrorBanner message={error} />}
+        <section className="card stats-section">
+          <h3>{kk ? 'Сабақ нәтижелері' : 'Результаты занятий'}</h3>
+          <div className="stats-results">
+            {statuses.map(status => <div key={status.key}><span className="stats-dot" style={{ background: status.color }} /><span>{status.label}</span><strong>{counts?.[status.key] ?? 0}</strong></div>)}
+          </div>
+        </section>
 
-        {isLoading ? (
-          <LoadingSpinner message={t.statsLoadingMsg} />
-        ) : (
-          <>
-            {/* Top 6 Metrics Grid */}
-            <div className="stats-metrics-grid" style={{ marginBottom: '20px' }}>
-              {/* Total students */}
-              <div className="card" style={{ padding: '14px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                  <IconUsers size={18} color="var(--color-primary)" />
-                  <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
-                    {t.totalStudents}
-                  </span>
-                </div>
-                <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
-                  {totalStudents}
-                </div>
-              </div>
-
-              {/* Attendance rate */}
-              <div className="card" style={{ padding: '14px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                  <IconCheck size={18} color="var(--color-status-completed)" />
-                  <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
-                    {t.attendanceRate}
-                  </span>
-                </div>
-                <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-primary)' }}>
-                  {attendanceRate}%
-                </div>
-              </div>
-
-              {/* Completed */}
-              <div className="card" style={{ padding: '14px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--color-status-completed)' }} />
-                  <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
-                    {t.completed}
-                  </span>
-                </div>
-                <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-status-completed)' }}>
-                  {completed}
-                </div>
-              </div>
-
-              {/* Partial */}
-              <div className="card" style={{ padding: '14px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--color-status-partial)' }} />
-                  <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
-                    {t.partial}
-                  </span>
-                </div>
-                <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-status-partial)' }}>
-                  {partial}
-                </div>
-              </div>
-
-              {/* Not completed */}
-              <div className="card" style={{ padding: '14px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--color-status-not-completed)' }} />
-                  <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
-                    {t.notCompleted}
-                  </span>
-                </div>
-                <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-status-not-completed)' }}>
-                  {notCompleted}
-                </div>
-              </div>
-
-              {/* Absent */}
-              <div className="card" style={{ padding: '14px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--color-status-absent)' }} />
-                  <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
-                    {t.absent}
-                  </span>
-                </div>
-                <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-status-absent)' }}>
-                  {absent}
-                </div>
-              </div>
+        <section className="card stats-section">
+          <h3>{kk ? 'Күндер бойынша динамика' : 'Динамика по дням'}</h3>
+          {metrics.lessonRecords === 0 ? <p className="stats-explanation">{kk ? 'Бұл кезеңде сабақ жазбалары жоқ.' : 'За этот период нет записей занятий.'}</p> : <>
+            <div className="stats-trend" role="img" aria-label={kk ? 'Күнделікті сабақ нәтижелері. Толық мәндер төмендегі кестеде.' : 'Ежедневные результаты занятий. Значения приведены в таблице ниже.'}>
+              {metrics.daily.map(day => <div className="stats-trend-day" key={day.date} title={`${dateLabel(day.date)}: ${day.total}`}>
+                <div className="stats-trend-bar" style={{ height: `${day.total / maximum * 100}%` }}>
+                  {day.absent > 0 && <span style={{ flex: day.absent, background: statuses[3].color }} />}
+                  {day.notCompleted > 0 && <span style={{ flex: day.notCompleted, background: statuses[2].color }} />}
+                  {day.partial > 0 && <span style={{ flex: day.partial, background: statuses[1].color }} />}
+                  {day.completed > 0 && <span style={{ flex: day.completed, background: statuses[0].color }} />}
+                </div><small>{Number(day.date.slice(-2))}</small>
+              </div>)}
             </div>
+            <details className="stats-table-details"><summary>{kk ? 'Күнделікті деректер' : 'Данные по дням'}</summary>
+              <div className="stats-table-scroll"><table><thead><tr><th>{kk ? 'Күн' : 'Дата'}</th>{statuses.map(status => <th key={status.key}>{status.label}</th>)}</tr></thead><tbody>
+                {metrics.daily.map(day => <tr key={day.date}><th>{dateLabel(day.date)}</th><td>{day.completed}</td><td>{day.partial}</td><td>{day.notCompleted}</td><td>{day.absent}</td></tr>)}
+              </tbody></table></div>
+            </details>
+          </>}
+        </section>
 
-            {/* Attendance Dynamics: Clean Institutional Bar Distribution */}
-            <div className="card" style={{ padding: '18px', marginBottom: '18px' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '16px' }}>
-                {t.attendanceDynamics} ({period === 'week' ? t.byWeek : t.byMonth})
-              </h3>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {/* Completed bar */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>{t.fullyAttended}</span>
-                    <span style={{ fontWeight: 600, color: 'var(--color-status-completed)' }}>{completed}</span>
-                  </div>
-                  <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--color-surface-subtle)', borderRadius: '4px', overflow: 'hidden' }}>
-                    <div style={{ width: `${(completed / maxBarValue) * 100}%`, height: '100%', backgroundColor: 'var(--color-status-completed)', borderRadius: '4px' }} />
-                  </div>
-                </div>
-
-                {/* Partial bar */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>{t.partiallyAttended}</span>
-                    <span style={{ fontWeight: 600, color: 'var(--color-status-partial)' }}>{partial}</span>
-                  </div>
-                  <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--color-surface-subtle)', borderRadius: '4px', overflow: 'hidden' }}>
-                    <div style={{ width: `${(partial / maxBarValue) * 100}%`, height: '100%', backgroundColor: 'var(--color-status-partial)', borderRadius: '4px' }} />
-                  </div>
-                </div>
-
-                {/* Not completed bar */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>{t.didNotComplete}</span>
-                    <span style={{ fontWeight: 600, color: 'var(--color-status-not-completed)' }}>{notCompleted}</span>
-                  </div>
-                  <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--color-surface-subtle)', borderRadius: '4px', overflow: 'hidden' }}>
-                    <div style={{ width: `${(notCompleted / maxBarValue) * 100}%`, height: '100%', backgroundColor: 'var(--color-status-not-completed)', borderRadius: '4px' }} />
-                  </div>
-                </div>
-
-                {/* Absent bar */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>{t.didNotAttend}</span>
-                    <span style={{ fontWeight: 600, color: 'var(--color-status-absent)' }}>{absent}</span>
-                  </div>
-                  <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--color-surface-subtle)', borderRadius: '4px', overflow: 'hidden' }}>
-                    <div style={{ width: `${(absent / maxBarValue) * 100}%`, height: '100%', backgroundColor: 'var(--color-status-absent)', borderRadius: '4px' }} />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Inset Summary Highlight Card */}
-            <div
-              style={{
-                backgroundColor: 'var(--color-primary-light)',
-                border: '1px solid rgba(19, 78, 63, 0.15)',
-                borderRadius: 'var(--radius-md)',
-                padding: '14px 16px',
-              }}
-            >
-              <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--color-primary)', marginBottom: '4px' }}>
-                📋 {period === 'week' ? t.weeklyReport : t.monthlyReport}
-              </div>
-              <p style={{ fontSize: '12.5px', color: 'var(--color-primary-dark)', margin: 0, lineHeight: 1.45 }}>
-                {t.statsSummaryText.replace('{count}', String(totalMarks))}{' '}
-                <strong>{attendanceRate}%</strong>
-              </p>
-            </div>
-          </>
-        )}
-      </div>
+        <p className="stats-summary">{metrics.lessonRecords === 0
+          ? (kk ? 'Сабақ нәтижелерін енгізгеннен кейін қорытынды пайда болады.' : 'Итоги появятся после внесения результатов занятий.')
+          : kk ? `${metrics.lessonRecords} жазбаның ${metrics.attendedRecords}-інде шәкірт қатысты. Толық орындалғаны — ${metrics.completionRate}%.`
+            : `Из ${metrics.lessonRecords} записей в ${metrics.attendedRecords} ученик присутствовал. Полностью выполнено — ${metrics.completionRate}%.`}</p>
+      </> : null}
     </div>
-  );
+  </div>;
 };

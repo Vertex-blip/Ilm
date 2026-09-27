@@ -6,8 +6,13 @@ server:
     session:
       cookie:
         http-only: true
+        secure: ${SESSION_COOKIE_SECURE:true}
         same-site: lax
-      timeout: 30m
+        # Host-only cookie: the frontend and /api share the production origin.
+        path: /
+        max-age: ${SESSION_TIMEOUT:14d}
+      # Spring Session persists the authentication in JDBC across container restarts.
+      timeout: ${SESSION_TIMEOUT:14d}
   error:
     # Never expose stack traces or exception class names to clients
     include-stacktrace: never

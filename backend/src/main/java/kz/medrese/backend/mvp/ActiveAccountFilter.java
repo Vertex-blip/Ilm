@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -29,21 +30,19 @@ class ActiveAccountFilter extends OncePerRequestFilter {
             if (user == null || user.status == AccountStatus.BLOCKED) {
                 if (request.getSession(false) != null) request.getSession(false).invalidate();
                 SecurityContextHolder.clearContext();
-                response.setStatus(403);
-                response.setContentType("application/json");
-                response.getWriter().write("{\"status\":403,\"error\":\"Forbidden\",\"message\":\"Access denied\"}");
+                if (user == null) SecurityConfig.error(response, 401, "Unauthorized", "Session expired", "SESSION_EXPIRED");
+                else SecurityConfig.error(response, 403, "Forbidden", "Account access revoked", "ACCOUNT_BLOCKED");
                 return;
             }
             if (user.mustChangePassword && !request.getRequestURI().equals("/api/auth/change-password")
                     && !request.getRequestURI().equals("/api/auth/logout")
                     && !request.getRequestURI().equals("/api/auth/me")
                     && !request.getRequestURI().equals("/api/auth/csrf")) {
-                response.setStatus(403);
-                response.setContentType("application/json");
-                response.getWriter().write("{\"status\":403,\"error\":\"Forbidden\",\"message\":\"Password change required\"}");
+                SecurityConfig.error(response, 403, "Forbidden", "Password change required", "PASSWORD_CHANGE_REQUIRED");
                 return;
             }
             UserDetails refreshed = details.loadUserByUsername(user.email);
+            if (refreshed instanceof CredentialsContainer credentials) credentials.eraseCredentials();
             SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                     refreshed, null, refreshed.getAuthorities()));
         }

@@ -3,6 +3,8 @@ package kz.medrese.backend.mvp;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,11 +19,14 @@ class LearningService {
     private final ProgressRepository progress;
     private final NoteRepository notes;
     private final TaskRepository tasks;
+    private final TeacherGroupRepository teacherGroups;
+    private final ProfileRepository profiles;
     private final AuditService audit;
 
     LearningService(AuthService auth, StudentService students, UserRepository users,
                     LessonRepository lessons, ProgressRepository progress, NoteRepository notes,
-                    TaskRepository tasks, AuditService audit) {
+                    TaskRepository tasks, TeacherGroupRepository teacherGroups,
+                    ProfileRepository profiles, AuditService audit) {
         this.auth = auth;
         this.students = students;
         this.users = users;
@@ -29,6 +34,8 @@ class LearningService {
         this.progress = progress;
         this.notes = notes;
         this.tasks = tasks;
+        this.teacherGroups = teacherGroups;
+        this.profiles = profiles;
         this.audit = audit;
     }
 
@@ -46,9 +53,23 @@ class LearningService {
 
     @Transactional(readOnly = true)
     List<ApiDtos.LessonView> lessonsByDate(LocalDate date) {
-        StudentService.requireStaff(auth.current());
-        validateDate(date);
-        return lessons.findByDate(date).stream().map(LearningService::lessonView).toList();
+        User actor = auth.current();
+        StudentService.requireStaff(actor);
+        if (date == null) {
+            date = LocalDate.now(SCHOOL_ZONE);
+        }
+        if (date.isAfter(LocalDate.now(SCHOOL_ZONE))) {
+            return List.of();
+        }
+        List<DailyLesson> found = lessons.findByDate(date);
+        if (actor.role == Role.ADMIN) {
+            return found.stream().map(LearningService::lessonView).toList();
+        }
+        Set<Long> accessibleStudentIds = getAccessibleStudentIds(actor.id);
+        return found.stream()
+                .filter(l -> accessibleStudentIds.contains(l.studentId))
+                .map(LearningService::lessonView)
+                .toList();
     }
 
     @Transactional
@@ -90,20 +111,59 @@ class LearningService {
 
     @Transactional(readOnly = true)
     List<ApiDtos.ProgressView> journal(LocalDate date) {
-        StudentService.requireStaff(auth.current());
-        validateDate(date);
-        return progress.findByDateOrderByStudentIdAscIdAsc(date).stream()
-                .map(LearningService::progressView).toList();
+        User actor = auth.current();
+        StudentService.requireStaff(actor);
+        if (date == null) {
+            date = LocalDate.now(SCHOOL_ZONE);
+        }
+        if (date.isAfter(LocalDate.now(SCHOOL_ZONE))) {
+            return List.of();
+        }
+        List<QuranProgress> found = progress.findByDateOrderByStudentIdAscIdAsc(date);
+        if (actor.role == Role.ADMIN) {
+            return found.stream().map(LearningService::progressView).toList();
+        }
+        Set<Long> accessibleStudentIds = getAccessibleStudentIds(actor.id);
+        return found.stream()
+                .filter(p -> accessibleStudentIds.contains(p.studentId))
+                .map(LearningService::progressView)
+                .toList();
     }
 
     @Transactional(readOnly = true)
     List<ApiDtos.ProgressView> journalRange(LocalDate start, LocalDate end) {
-        StudentService.requireStaff(auth.current());
+        User actor = auth.current();
+        StudentService.requireStaff(actor);
         if (start == null || end == null || start.isAfter(end)) {
             throw ApiFailure.invalid("Invalid date range");
         }
-        return progress.findByDateBetweenOrderByStudentIdAscDateAscIdAsc(start, end).stream()
-                .map(LearningService::progressView).toList();
+        LocalDate today = LocalDate.now(SCHOOL_ZONE);
+        if (start.isAfter(today)) {
+            return List.of();
+        }
+        LocalDate effectiveEnd = end.isAfter(today) ? today : end;
+        List<QuranProgress> found = progress.findByDateBetweenOrderByStudentIdAscDateAscIdAsc(start, effectiveEnd);
+        if (actor.role == Role.ADMIN) {
+            return found.stream().map(LearningService::progressView).toList();
+        }
+        Set<Long> accessibleStudentIds = getAccessibleStudentIds(actor.id);
+        return found.stream()
+                .filter(p -> accessibleStudentIds.contains(p.studentId))
+                .map(LearningService::progressView)
+                .toList();
+    }
+
+    private Set<Long> getAccessibleStudentIds(Long teacherId) {
+        Set<Long> groupIds = teacherGroups.findByTeacherId(teacherId).stream()
+                .map(tg -> tg.groupId)
+                .collect(Collectors.toSet());
+        if (groupIds.isEmpty()) {
+            return Set.of();
+        }
+        return profiles.findAll().stream()
+                .filter(p -> p.groupId != null && groupIds.contains(p.groupId))
+                .map(p -> p.userId)
+                .collect(Collectors.toSet());
     }
 
     @Transactional

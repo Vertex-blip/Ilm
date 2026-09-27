@@ -47,6 +47,12 @@ input, textarea, p, span, h1, h2, h3, h4 {
   box-shadow: none;
 }
 
+.main-content-scroll {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: calc(88px + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px)));
+}
+
 /* Screen content container: mobile 100%, desktop up to 1440px centered */
 .screen-body {
   padding: 16px;
@@ -164,10 +170,11 @@ input, textarea, p, span, h1, h2, h3, h4 {
   }
 }
 
-/* Bottom Navigation Bar: sticky bar on mobile, floating dock on desktop */
+/* Fixed navigation shares its safe area with the page bottom padding. */
 .bottom-nav-bar {
-  position: sticky;
+  position: fixed;
   bottom: 0;
+  left: 0;
   width: 100%;
   background-color: var(--color-surface);
   border-top: 1px solid var(--color-border);
@@ -175,9 +182,9 @@ input, textarea, p, span, h1, h2, h3, h4 {
   justify-content: space-around;
   align-items: center;
   padding-top: 8px;
-  padding-bottom: max(10px, var(--tg-safe-bottom));
-  padding-left: var(--tg-safe-left);
-  padding-right: var(--tg-safe-right);
+  padding-bottom: calc(8px + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px)));
+  padding-left: max(env(safe-area-inset-left, 0px), var(--tg-safe-left, 0px));
+  padding-right: max(env(safe-area-inset-right, 0px), var(--tg-safe-right, 0px));
   z-index: 40;
   box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.03);
 }
@@ -192,8 +199,9 @@ input, textarea, p, span, h1, h2, h3, h4 {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 6px 12px;
-  min-width: 64px;
+  padding: 6px 2px;
+  min-width: 0;
+  flex: 1;
   color: var(--color-text-muted);
   transition: color var(--transition-fast), background-color var(--transition-fast);
 }
@@ -233,8 +241,7 @@ input, textarea, p, span, h1, h2, h3, h4 {
     border-radius: 40px;
     border: 1px solid var(--color-border);
     box-shadow: 0 12px 36px rgba(0, 0, 0, 0.12);
-    background-color: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(16px);
+    background-color: var(--color-surface);
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);

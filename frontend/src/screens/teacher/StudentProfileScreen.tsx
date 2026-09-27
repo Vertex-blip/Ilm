@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useAuth } from '../../context/AuthContext';
-import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/useAuth';
+import { useLanguage } from '../../context/useLanguage';
 import { Header } from '../../components/common/Header';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
@@ -95,10 +95,10 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
     } finally {
       setIsLoading(false);
     }
-  }, [studentId, isStaff]);
+  }, [studentId, isStaff, t.studentLoadError]);
 
   useEffect(() => {
-    loadData();
+    void Promise.resolve().then(loadData);
   }, [loadData]);
 
   if (isLoading) {

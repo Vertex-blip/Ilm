@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useAuth } from '../../context/AuthContext';
-import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/useAuth';
+import { useLanguage } from '../../context/useLanguage';
 import { Logo } from '../../components/common/Logo';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { IconArrowLeft } from '../../components/common/Icons';

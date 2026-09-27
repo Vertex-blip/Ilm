@@ -1,6 +1,6 @@
 import React from 'react';
 import type { LessonStatus } from '../../types/api';
-import { useLanguage } from '../../context/LanguageContext';
+import { useLanguage } from '../../context/useLanguage';
 import { IconCheck, IconDash, IconCross } from './Icons';
 
 interface StatusBadgeProps {

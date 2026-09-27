@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useLanguage } from '../../context/LanguageContext';
-import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/useLanguage';
+import { useAuth } from '../../context/useAuth';
 import { Header } from '../../components/common/Header';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
@@ -33,19 +33,25 @@ interface ModalState {
   entry?: ProgressView | null;
 }
 
+function getLocalDateString(d = new Date()): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 // Compute 6-day week range (Monday to Saturday) for a given date
 function getWeekDates(centerDateStr: string): string[] {
-  const d = new Date(`${centerDateStr}T00:00:00Z`);
-  const day = d.getUTCDay(); // Sunday = 0, Monday = 1, ..., Saturday = 6
-  const diffToMonday = day === 0 ? -6 : 1 - day;
-  const monday = new Date(d);
-  monday.setUTCDate(d.getUTCDate() + diffToMonday);
+  const [year, month, day] = centerDateStr.split('-').map(Number);
+  const d = new Date(year, month - 1, day);
+  const dayOfWeek = d.getDay(); // Sunday = 0, Monday = 1, ..., Saturday = 6
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(year, month - 1, day + diffToMonday);
 
   const dates: string[] = [];
   for (let i = 0; i < 6; i++) {
-    const curr = new Date(monday);
-    curr.setUTCDate(monday.getUTCDate() + i);
-    dates.push(curr.toISOString().split('T')[0]);
+    const curr = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    dates.push(getLocalDateString(curr));
   }
   return dates;
 }
@@ -58,7 +64,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
   const { language, t } = useLanguage();
   const { user } = useAuth();
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayStr = useMemo(() => getLocalDateString(), []);
 
   // View Mode: Daily ("Күнделік") or Weekly Table ("Апталық кесте")
   const [viewMode, setViewMode] = useState<'daily' | 'weekly'>('daily');
@@ -151,12 +157,12 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
   }, [viewMode, weekDates]);
 
   useEffect(() => {
-    loadDailyData();
+    void Promise.resolve().then(loadDailyData);
   }, [loadDailyData]);
 
   useEffect(() => {
     if (viewMode === 'weekly') {
-      loadWeeklyData();
+      void Promise.resolve().then(loadWeeklyData);
     }
   }, [viewMode, loadWeeklyData]);
 
@@ -225,27 +231,27 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
 
   // Date jump helpers
   const handlePrevDay = () => {
-    const d = new Date(`${selectedDate}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() - 1);
-    setSelectedDate(d.toISOString().split('T')[0]);
+    const [y, m, d] = selectedDate.split('-').map(Number);
+    const prev = new Date(y, m - 1, d - 1);
+    setSelectedDate(getLocalDateString(prev));
   };
 
   const handleNextDay = () => {
-    const d = new Date(`${selectedDate}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + 1);
-    setSelectedDate(d.toISOString().split('T')[0]);
+    const [y, m, d] = selectedDate.split('-').map(Number);
+    const next = new Date(y, m - 1, d + 1);
+    setSelectedDate(getLocalDateString(next));
   };
 
   const handlePrevWeek = () => {
-    const d = new Date(`${currentWeekMonday}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() - 7);
-    setCurrentWeekMonday(d.toISOString().split('T')[0]);
+    const [y, m, d] = currentWeekMonday.split('-').map(Number);
+    const prev = new Date(y, m - 1, d - 7);
+    setCurrentWeekMonday(getLocalDateString(prev));
   };
 
   const handleNextWeek = () => {
-    const d = new Date(`${currentWeekMonday}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + 7);
-    setCurrentWeekMonday(d.toISOString().split('T')[0]);
+    const [y, m, d] = currentWeekMonday.split('-').map(Number);
+    const next = new Date(y, m - 1, d + 7);
+    setCurrentWeekMonday(getLocalDateString(next));
   };
 
   const handleCurrentWeek = () => {

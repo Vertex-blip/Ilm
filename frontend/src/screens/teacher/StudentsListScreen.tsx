@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useLanguage } from '../../context/LanguageContext';
+import { useLanguage } from '../../context/useLanguage';
 import { Header } from '../../components/common/Header';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
@@ -67,7 +67,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
   };
 
   useEffect(() => {
-    fetchStudents();
+    void Promise.resolve().then(fetchStudents);
   }, [fetchStudents]);
 
   const activeStudents = students.filter((s) => s.status === 'ACTIVE');

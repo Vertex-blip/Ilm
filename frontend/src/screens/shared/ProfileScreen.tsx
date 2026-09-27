@@ -1,212 +1,141 @@
-import React from 'react';
-import { useAuth } from '../../context/AuthContext';
-import { useLanguage } from '../../context/LanguageContext';
+import React, { useEffect, useRef, useState } from 'react';
+import { useAuth } from '../../context/useAuth';
+import { useLanguage } from '../../context/useLanguage';
 import { Header } from '../../components/common/Header';
+import { ErrorBanner } from '../../components/common/ErrorBanner';
+import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { IconGlobe, IconLogout } from '../../components/common/Icons';
+import { authApi } from '../../api/auth';
+import { profileApi, type TeacherProfile } from '../../api/profile';
+import '../../styles/profile.css';
 
-export const ProfileScreen: React.FC = () => {
-  const { user, logout } = useAuth();
+interface ProfileScreenProps {
+  onOpenGroup?: (code: 'GROUP_1' | 'GROUP_2') => void;
+}
+
+export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenGroup }) => {
+  const { user, logout, refreshUser } = useAuth();
   const { language, setLanguage, t } = useLanguage();
+  const kk = language === 'kk';
+  const teacher = user?.role === 'TEACHER';
+  const [profile, setProfile] = useState<TeacherProfile | null>(null);
+  const [loading, setLoading] = useState(teacher);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [busy, setBusy] = useState<'avatar' | 'password' | 'logout' | null>(null);
+  const submitting = useRef(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
 
-  if (!user) return null;
+  useEffect(() => {
+    if (!teacher) return;
+    let active = true;
+    profileApi.get().then(data => { if (active) setProfile(data); })
+      .catch(e => { if (active) setError(e instanceof Error ? e.message : t.errorGeneric); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [user?.id, teacher, t.errorGeneric]);
 
-  const initials = user.fullName
-    .split(' ')
-    .map((n) => n[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-
-  const roleNames: Record<string, string> = {
-    TEACHER: t.roleTeacher,
-    STUDENT: t.roleStudent,
-    ADMIN: t.roleAdmin,
+  const run = async (action: 'avatar' | 'password' | 'logout', operation: () => Promise<void>) => {
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(action); setError(''); setSuccess('');
+    try { await operation(); }
+    catch (e) { setError(e instanceof Error ? e.message : t.errorGeneric); }
+    finally { submitting.current = false; setBusy(null); }
   };
 
-  return (
-    <div style={{ paddingBottom: '40px' }}>
-      <Header title={t.profile} />
+  const upload = (file?: File) => {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      setError(kk ? 'JPG немесе PNG таңдаңыз. Ең үлкен өлшемі — 2 МБ.' : 'Выберите JPG или PNG размером до 2 МБ.');
+      return;
+    }
+    void run('avatar', async () => {
+      setProfile(await profileApi.uploadAvatar(file));
+      setSuccess(kk ? 'Фото жаңартылды.' : 'Фото обновлено.');
+    });
+  };
 
-      <div className="screen-body">
-        {/* User Card */}
-        <div
-          className="card"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '16px',
-            padding: '20px',
-            marginBottom: '20px',
-          }}
-        >
-          <div
-            style={{
-              width: '60px',
-              height: '60px',
-              borderRadius: '50%',
-              backgroundColor: 'var(--color-primary-light)',
-              color: 'var(--color-primary)',
-              fontSize: '22px',
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              border: '2px solid rgba(19, 78, 63, 0.2)',
-            }}
-          >
-            {initials}
+  const changePassword = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (newPassword !== confirmation) { setError(t.validationPasswordMatch); return; }
+    void run('password', async () => {
+      await authApi.changePassword(currentPassword, newPassword);
+      setCurrentPassword(''); setNewPassword(''); setConfirmation(''); setPasswordOpen(false);
+      await refreshUser();
+      setSuccess(kk ? 'Құпия сөз өзгертілді.' : 'Пароль изменён.');
+    });
+  };
+
+  if (!user) return null;
+  const name = profile?.fullName ?? user.fullName;
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(n => n[0]).join('').toUpperCase();
+  const role = user.role === 'TEACHER' ? t.roleTeacher : user.role === 'ADMIN' ? t.roleAdmin : t.roleStudent;
+
+  return <div>
+    <Header title={t.profile} />
+    <div className="screen-body profile-content">
+      {error && <ErrorBanner message={error} onDismiss={() => setError('')} />}
+      {success && <p className="profile-feedback" role="status">{success}</p>}
+      <section className="card profile-section">
+        <div className="profile-identity">
+          <div className="profile-avatar">
+            {profile?.avatarUrl ? <img src={profile.avatarUrl} alt={name} width={80} height={80} /> : initials}
           </div>
-
-          <div>
-            <h2 style={{ fontSize: '18px', fontWeight: 700, margin: 0 }}>
-              {user.fullName}
-            </h2>
-            <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
-              {user.email}
-            </div>
-            <div
-              style={{
-                display: 'inline-block',
-                marginTop: '6px',
-                padding: '2px 8px',
-                backgroundColor: 'var(--color-primary-light)',
-                color: 'var(--color-primary)',
-                fontSize: '11.5px',
-                fontWeight: 600,
-                borderRadius: 'var(--radius-sm)',
-              }}
-            >
-              {roleNames[user.role] || user.role}
-            </div>
+          <div className="profile-heading"><h2>{name}</h2><p>{role}</p>
+            {profile && <p>{profile.studentCount} {kk ? 'шәкірт' : 'учеников'}</p>}
           </div>
         </div>
+        {teacher && <div className="profile-photo-actions">
+          <input ref={photoInput} type="file" accept="image/jpeg,image/png" hidden onChange={e => { upload(e.target.files?.[0]); e.target.value = ''; }} />
+          <button className="btn btn-secondary" disabled={!!busy || loading} onClick={() => photoInput.current?.click()}>{busy === 'avatar' ? t.loading : kk ? 'Фотоны өзгерту' : 'Изменить фото'}</button>
+          {profile?.avatarUrl && <button className="btn btn-secondary" disabled={!!busy} onClick={() => void run('avatar', async () => {
+            setProfile(await profileApi.deleteAvatar()); setSuccess(kk ? 'Фото өшірілді.' : 'Фото удалено.');
+          })}>{kk ? 'Фотоны өшіру' : 'Удалить фото'}</button>}
+          <span>JPG, PNG · {kk ? '2 МБ дейін' : 'до 2 МБ'}</span>
+        </div>}
+      </section>
 
-        {/* Settings / Language */}
-        <div className="card" style={{ padding: '16px', marginBottom: '20px' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingBottom: '12px',
-              borderBottom: '1px solid var(--color-border)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <IconGlobe size={18} color="var(--color-primary)" />
-              <span style={{ fontSize: '14.5px', fontWeight: 500 }}>{t.languageLabel}</span>
-            </div>
+      {loading ? <LoadingSpinner message={t.loading} /> : <>
+        <section className="card profile-section">
+          <h3>{kk ? 'Менің деректерім' : 'Мои данные'}</h3>
+          <dl className="profile-details">
+            <div><dt>{t.fullName}</dt><dd>{name}</dd></div>
+            <div><dt>{kk ? 'Пайдаланушы аты' : 'Имя пользователя'}</dt><dd>{profile?.username ?? user.email}</dd></div>
+            {profile?.email && <div><dt>Email</dt><dd>{profile.email}</dd></div>}
+            {profile?.phone && <div><dt>Телефон</dt><dd>{profile.phone}</dd></div>}
+          </dl>
+        </section>
+        {profile && <section className="card profile-section">
+          <h3>{t.myGroups}</h3>
+          {profile.groups.length === 0 ? <p className="profile-muted">{kk ? 'Топтар әлі тағайындалмаған.' : 'Группы пока не назначены.'}</p> : <div className="profile-groups">
+            {profile.groups.map(code => <button className="btn btn-secondary" key={code} disabled={!onOpenGroup || (code !== 'GROUP_1' && code !== 'GROUP_2')} onClick={() => {
+              if (code === 'GROUP_1' || code === 'GROUP_2') onOpenGroup?.(code);
+            }}>{code === 'GROUP_1' ? (kk ? '1-топ' : 'Группа 1') : code === 'GROUP_2' ? (kk ? '2-топ' : 'Группа 2') : code}</button>)}
+          </div>}
+        </section>}
+      </>}
 
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <button
-                onClick={() => setLanguage('kk')}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: `1px solid ${
-                    language === 'kk' ? 'var(--color-primary)' : 'var(--color-border)'
-                  }`,
-                  backgroundColor:
-                    language === 'kk' ? 'var(--color-primary-light)' : 'transparent',
-                  color: language === 'kk' ? 'var(--color-primary)' : 'var(--color-text-secondary)',
-                  fontWeight: language === 'kk' ? 600 : 400,
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                }}
-              >
-                Қазақша
-              </button>
-              <button
-                onClick={() => setLanguage('ru')}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: `1px solid ${
-                    language === 'ru' ? 'var(--color-primary)' : 'var(--color-border)'
-                  }`,
-                  backgroundColor:
-                    language === 'ru' ? 'var(--color-primary-light)' : 'transparent',
-                  color: language === 'ru' ? 'var(--color-primary)' : 'var(--color-text-secondary)',
-                  fontWeight: language === 'ru' ? 600 : 400,
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                }}
-              >
-                Русский
-              </button>
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingTop: '12px',
-            }}
-          >
-            <span style={{ fontSize: '14px', color: 'var(--color-text-secondary)' }}>
-              {t.systemVersion}
-            </span>
-            <span style={{ fontSize: '13px', color: 'var(--color-text-muted)', fontWeight: 600 }}>
-              ILM v1.0 MVP
-            </span>
-          </div>
+      <section className="card profile-section">
+        <div className="profile-language"><span><IconGlobe size={18} />{t.languageLabel}</span>
+          <div>{(['kk', 'ru'] as const).map(lang => <button key={lang} className={`btn ${language === lang ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={language === lang} onClick={() => setLanguage(lang)}>{lang === 'kk' ? 'Қазақша' : 'Русский'}</button>)}</div>
         </div>
+      </section>
 
-        {/* Logout Button */}
-        <button
-          onClick={() => { void logout().catch(() => {}); }}
-          className="btn btn-danger"
-          style={{ width: '100%', fontSize: '15px' }}
-        >
-          <IconLogout size={18} />
-          <span>{t.logoutButton}</span>
-        </button>
-
-        {/* Official Brand Footer */}
-        <div
-          style={{
-            textAlign: 'center',
-            marginTop: '32px',
-            marginBottom: '12px',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-          }}
-        >
-          <img
-            src="/ilm-emblem.png"
-            alt="ILM"
-            width={38}
-            height={38}
-            style={{
-              width: '38px',
-              height: '38px',
-              objectFit: 'contain',
-              opacity: 0.85,
-              marginBottom: '6px',
-            }}
-          />
-          <div
-            className="brand-title"
-            style={{
-              fontSize: '15px',
-              color: 'var(--color-primary)',
-              letterSpacing: '0.1em',
-              fontWeight: 700,
-            }}
-          >
-            ILM • Ілім
-          </div>
-          <p style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '3px', marginBottom: 0 }}>
-            {t.systemName}
-          </p>
-          <p style={{ fontSize: '11.5px', color: 'var(--color-text-muted)', marginTop: '6px', fontStyle: 'italic' }}>
-            {t.motto}
-          </p>
-        </div>
-      </div>
+      <section className="card profile-section">
+        <button className="btn btn-secondary" aria-expanded={passwordOpen} disabled={!!busy} onClick={() => { setPasswordOpen(v => !v); setCurrentPassword(''); setNewPassword(''); setConfirmation(''); }}>{t.changePasswordTitle}</button>
+        {passwordOpen && <form onSubmit={changePassword} className="profile-password-form">
+          <div className="form-group"><label className="form-label" htmlFor="profile-current-password">{t.currentPasswordLabel}</label><input id="profile-current-password" className="form-input" type="password" autoComplete="current-password" required disabled={!!busy} value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} /></div>
+          <div className="form-group"><label className="form-label" htmlFor="profile-new-password">{t.newPasswordLabel}</label><input id="profile-new-password" className="form-input" type="password" autoComplete="new-password" minLength={12} maxLength={128} required disabled={!!busy} value={newPassword} onChange={e => setNewPassword(e.target.value)} /><p className="form-hint">{kk ? 'Кемінде 12 таңба.' : 'Не менее 12 символов.'}</p></div>
+          <div className="form-group"><label className="form-label" htmlFor="profile-confirm-password">{t.confirmPassword}</label><input id="profile-confirm-password" className="form-input" type="password" autoComplete="new-password" required disabled={!!busy} value={confirmation} onChange={e => setConfirmation(e.target.value)} /></div>
+          <button className="btn btn-primary" disabled={!!busy}>{busy === 'password' ? t.loading : t.save}</button>
+        </form>}
+      </section>
+      <button className="btn btn-secondary profile-logout" disabled={!!busy} onClick={() => void run('logout', logout)}><IconLogout size={18} />{busy === 'logout' ? t.loading : t.logoutButton}</button>
     </div>
-  );
+  </div>;
 };

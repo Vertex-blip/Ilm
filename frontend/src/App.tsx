@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import { LanguageProvider, useLanguage } from './context/LanguageContext';
+import { AuthProvider } from './context/AuthContext';
+import { useAuth } from './context/useAuth';
+import { LanguageProvider } from './context/LanguageContext';
+import { useLanguage } from './context/useLanguage';
 import { initTelegramApp, setTelegramBackButton } from './telegram/webapp';
 import { LoadingSpinner } from './components/common/LoadingSpinner';
 import { BottomNav } from './components/common/BottomNav';
@@ -55,17 +57,6 @@ const MainContent: React.FC = () => {
   // Student navigation state
   const [studentTab, setStudentTab] = useState<ActiveTab>('home');
 
-  // Reset navigation and teacher data whenever the logged in user changes
-  useEffect(() => {
-    setTeacherTab('home');
-    setTeacherSubScreen({ type: 'none' });
-    setStudentTab('home');
-    setAdminTeachers(false);
-    if (!user || user.role !== 'TEACHER') {
-      setAssignedGroups([]);
-    }
-  }, [user?.id, user?.role]);
-
   useEffect(() => {
     if (user?.role === 'TEACHER' && !user.mustChangePassword) {
       request<string[]>('/api/teacher/groups')
@@ -76,7 +67,7 @@ const MainContent: React.FC = () => {
         )
         .catch(() => setAssignedGroups([]));
     }
-  }, [user?.id, user?.role, user?.mustChangePassword]);
+  }, [user]);
 
   // Telegram back button integration
   useEffect(() => {
@@ -150,7 +141,7 @@ const MainContent: React.FC = () => {
     return (
       <div className="app-container" key={user.id}>
         {globalErrorBanner}
-        <div className="main-content-scroll" style={{ flex: 1, overflowY: 'auto' }}>
+        <div className="main-content-scroll" role="main">
           {studentTab === 'home' && (
             <StudentHomeScreen
               onNavigateTab={(tab) => setStudentTab(tab)}
@@ -176,7 +167,7 @@ const MainContent: React.FC = () => {
           </button>
         </div>
       )}
-      <div className="main-content-scroll" style={{ flex: 1, overflowY: 'auto' }}>
+      <div className="main-content-scroll" role="main">
         {adminTeachers && user.role === 'ADMIN' ? <TeachersScreen /> : <>
         {/* Subscreens take precedence */}
         {teacherSubScreen.type === 'group' && (
@@ -230,22 +221,22 @@ const MainContent: React.FC = () => {
 
             {teacherTab === 'ai' && <IlmAiScreen assignedGroups={user.role === 'ADMIN' ? ['GROUP_1', 'GROUP_2'] : assignedGroups} />}
 
-            {teacherTab === 'profile' && <ProfileScreen />}
+            {teacherTab === 'profile' && <ProfileScreen onOpenGroup={(groupCode) => setTeacherSubScreen({ type: 'group', groupCode })} />}
           </>
         )}
         </>}
       </div>
 
-      {/* Show BottomNav when on root screens */}
-      {teacherSubScreen.type === 'none' && !adminTeachers && (
+      {/* Navigation stays accessible on profiles and long screens. */}
         <BottomNav
-          activeTab={teacherTab}
+          activeTab={teacherSubScreen.type === 'studentProfile' || teacherSubScreen.type === 'group' ? 'students' : teacherTab}
           onChangeTab={(tab) => {
+            setAdminTeachers(false);
+            window.scrollTo({ top: 0 });
             setTeacherSubScreen({ type: 'none' });
             setTeacherTab(tab);
           }}
         />
-      )}
     </div>
   );
 };
@@ -258,8 +249,13 @@ export default function App() {
   return (
     <LanguageProvider>
       <AuthProvider>
-        <MainContent />
+        <SessionContent />
       </AuthProvider>
     </LanguageProvider>
   );
 }
+
+const SessionContent: React.FC = () => {
+  const { user } = useAuth();
+  return <MainContent key={`${user?.id ?? 'anonymous'}:${user?.role ?? ''}`} />;
+};

@@ -24,10 +24,16 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponseDto> handleUploadTooLarge(Exception ex) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(ErrorResponseDto.of(413, "Payload Too Large", "Photo must be no larger than 2 MB", "UPLOAD_TOO_LARGE"));
+    }
+
     @ExceptionHandler(ApiFailure.class)
     public ResponseEntity<ErrorResponseDto> handleApi(ApiFailure ex) {
         return ResponseEntity.status(ex.status()).body(ErrorResponseDto.of(
-                ex.status().value(), ex.status().getReasonPhrase(), ex.getMessage()));
+                ex.status().value(), ex.status().getReasonPhrase(), ex.getMessage(), ex.code()));
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,

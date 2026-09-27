@@ -31,6 +31,17 @@ class SessionManager {
   private currentUserIdentity: string | null = null;
   private abortController: AbortController = new AbortController();
   private cacheClearListeners: Set<CacheClearCallback> = new Set();
+  private expiryListeners: Set<CacheClearCallback> = new Set();
+
+  onExpired(callback: CacheClearCallback): () => void {
+    this.expiryListeners.add(callback);
+    return () => { this.expiryListeners.delete(callback); };
+  }
+
+  expireSession(): void {
+    this.advanceGeneration(null);
+    this.expiryListeners.forEach((callback) => callback());
+  }
 
   /**
    * Get current monotonic session generation counter

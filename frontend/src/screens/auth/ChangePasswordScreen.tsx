@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { authApi } from '../../api/auth';
-import { useAuth } from '../../context/AuthContext';
-import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/useAuth';
+import { useLanguage } from '../../context/useLanguage';
 
 export const ChangePasswordScreen: React.FC = () => {
   const { refreshUser, logout } = useAuth();

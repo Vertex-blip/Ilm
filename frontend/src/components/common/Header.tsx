@@ -1,6 +1,6 @@
 import React from 'react';
-import { useLanguage } from '../../context/LanguageContext';
-import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/useLanguage';
+import { useAuth } from '../../context/useAuth';
 import { IconArrowLeft, IconLogout } from './Icons';
 
 interface HeaderProps {

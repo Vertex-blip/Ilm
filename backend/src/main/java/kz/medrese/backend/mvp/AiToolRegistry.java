@@ -48,23 +48,25 @@ class AiToolRegistry {
                         "groupCode", str("Optional group code such as GROUP_1")), List.of()),
                 tool("get_student_context", "Get an accessible student's profile, recent Quran progress, lessons, active plans and tasks.", props(
                         "studentId", integer("Student user id")), List.of("studentId")),
-                tool("get_group_progress", "Get progress and lesson summary for an accessible group and date range.", props(
-                        "groupCode", str("Group code such as GROUP_1"),
+                tool("get_group_progress", "Get progress, attendance and lesson summary for an accessible group or all accessible groups and date range.", props(
+                        "groupCode", str("Optional group code such as GROUP_1; if omitted checks all accessible groups"),
                         "startDate", date("Optional start date (YYYY-MM-DD), defaults to 7 days before endDate"),
                         "endDate", date("Optional end date (YYYY-MM-DD), defaults to today")),
-                        List.of("groupCode")),
+                        List.of()),
                 tool("get_missed_tasks", "Get overdue incomplete tasks for an accessible student or group.", props(
                         "studentId", integer("Optional student id"), "groupCode", str("Optional group code")), List.of()),
                 tool("calculate_memorization_duration", "Calculate Quran memorization duration. Use this instead of doing arithmetic yourself. One juz (also called para/пара) is estimated as 20 pages.", props(
                         "remainingJuz", integer("Number of remaining juz/para, from 1 to 30"),
                         "pagesPerDay", integer("Memorization pace in pages per day")), List.of("remainingJuz", "pagesPerDay")),
-                tool("create_study_plan", "Create an exact memorization or revision plan and optionally materialize it as student tasks.", props(
+                tool("create_study_plan", "Prepare a study plan for server preview. NEVER writes until the teacher confirms. Use durationMonths instead of calculating dates. For last N para use lastJuz; never infer goal from recorded memorizedJuz. Omitted parameters can come from the current draft.", props(
                         "studentId", integer("Student id"), "type", enumString("NEW_MEMORIZATION", "REVISION"),
                         "pageFrom", integer("First Quran page"), "pageTo", integer("Last Quran page"),
                         "startDate", date("First possible study date"), "deadline", date("Inclusive deadline"),
                         "restDays", arrayStrings("Days off, English day names"),
+                        "durationMonths", integer("Calendar months from start; backend computes the inclusive deadline"),
+                        "lastJuz", integer("Last N juz of the Quran, 1 to 30; backend selects exact Madani page boundaries"),
                         "assignTasks", bool("Create tasks for every calculated study day")),
-                        List.of("studentId", "type", "pageFrom", "pageTo", "startDate", "deadline")),
+                        List.of()),
                 tool("reschedule_study_plan", "Recalculate all unfinished work in an active plan to a new inclusive deadline.", props(
                         "planId", integer("Plan id"), "startDate", date("New start date"),
                         "deadline", date("New inclusive deadline"), "restDays", arrayStrings("Days off, English day names"),
@@ -88,6 +90,96 @@ class AiToolRegistry {
         return Set.of("create_study_plan", "reschedule_study_plan", "assign_tasks").contains(name);
     }
 
+    record Preview(String arguments, String summary) { }
+
+    /** Validation and deterministic preview use the same input as the eventual transaction. */
+    Preview preview(String name, String rawArguments, String language) {
+        return preview(name, rawArguments, language, null);
+    }
+
+    Preview preview(String name, String rawArguments, String language, String draftArguments) {
+        User actor = auth.current();
+        if (actor.role != Role.TEACHER || actor.status != AccountStatus.ACTIVE || actor.mustChangePassword) throw ApiFailure.forbidden();
+        JsonNode args;
+        try { args = json.readTree(rawArguments); }
+        catch (Exception ex) { throw ApiFailure.invalid("Invalid plan details"); }
+        if (!(args instanceof com.fasterxml.jackson.databind.node.ObjectNode object)) throw ApiFailure.invalid("Invalid plan details");
+        if (draftArguments != null && !draftArguments.isBlank()) {
+            try {
+                JsonNode draft = json.readTree(draftArguments);
+                if (draft instanceof com.fasterxml.jackson.databind.node.ObjectNode previous) {
+                    previous.fields().forEachRemaining(entry -> {
+                        if (!object.has(entry.getKey())) object.set(entry.getKey(), entry.getValue());
+                    });
+                }
+            } catch (Exception ex) {
+                throw ApiFailure.invalid("Previous plan details could not be restored");
+            }
+        }
+        boolean ru = "ru".equals(language);
+        if ("create_study_plan".equals(name)) {
+            long studentId = number(args, "studentId");
+            authorize(actor, studentId);
+            if (!args.hasNonNull("type")) object.put("type", "NEW_MEMORIZATION");
+            if (!args.hasNonNull("startDate")) object.put("startDate", LocalDate.now(LearningService.SCHOOL_ZONE).toString());
+            if (args.hasNonNull("durationMonths")) {
+                int months = integer(args, "durationMonths");
+                if (months < 1 || months > 24) throw ApiFailure.invalid("Plan duration must be 1 to 24 months");
+                object.put("deadline", parseDate(args, "startDate").plusMonths(months).minusDays(1).toString());
+            }
+            if (args.hasNonNull("lastJuz")) {
+                int last = integer(args, "lastJuz");
+                if (last < 1 || last > 30) throw ApiFailure.invalid("Juz count must be 1 to 30");
+                // Standard 604-page Madani mushaf: boundaries are data, never generated by the model.
+                int[] starts = {1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582};
+                object.put("pageFrom", starts[30 - last]); object.put("pageTo", 604);
+            }
+            parseType(args);
+            int from = integer(args, "pageFrom"), to = integer(args, "pageTo");
+            LocalDate start = parseDate(args, "startDate"), end = parseDate(args, "deadline");
+            Set<DayOfWeek> rest = restDays(args);
+            var schedule = calculator.calculate(from, to, start, end, rest);
+            String student = users.findById(studentId).orElseThrow(ApiFailure::missing).fullName;
+            String restText = rest.stream().sorted().map(day -> localizedDay(day, ru)).collect(java.util.stream.Collectors.joining(", "));
+            int minimum = schedule.stream().mapToInt(a -> a.pageTo() - a.pageFrom() + 1).min().orElseThrow();
+            int maximum = schedule.stream().mapToInt(a -> a.pageTo() - a.pageFrom() + 1).max().orElseThrow();
+            String pace = minimum == maximum ? "" + minimum : minimum + "–" + maximum;
+            String summary = ru
+                    ? student + ": " + from + "–" + to + " стр. (" + (to-from+1) + " стр.), " + start + " — " + end + ". Учебных дней: " + calculator.studyDays(start, end, rest).size() + "; дней с заданием: " + schedule.size() + ", по " + pace + " стр."
+                    : student + ": " + from + "–" + to + " бет (" + (to-from+1) + " бет), " + start + " — " + end + ". Оқу күндері: " + calculator.studyDays(start, end, rest).size() + "; тапсырма күндері: " + schedule.size() + ", күніне " + pace + " бет.";
+            if (!rest.isEmpty()) summary += ru ? " Демалыс / Выходные: " + restText + "." : " Демалыс: " + restText + ".";
+            summary += ru ? " План появится в профиле после подтверждения." : " Растағаннан кейін жоспар шәкірт профиліне енгізіледі.";
+            return new Preview(object.toString(), summary);
+        }
+        if ("reschedule_study_plan".equals(name)) {
+            StudyPlan plan = plans.findById(number(args, "planId")).orElseThrow(ApiFailure::missing);
+            authorize(actor, plan.studentId);
+            if (plan.status != StudyPlanStatus.ACTIVE) throw ApiFailure.conflict("Only an active plan can be rescheduled");
+            calculator.calculate(plan.pageFrom, plan.pageTo, parseDate(args,"startDate"), parseDate(args,"deadline"), restDays(args));
+            return new Preview(object.toString(), ru ? "Изменить сроки оставшихся заданий плана до " + args.path("deadline").asText() + ". Подтвердите изменение." : "Жоспардың қалған тапсырмаларын " + args.path("deadline").asText() + " күніне дейін қайта бөлу. Өзгерісті растаңыз.");
+        }
+        if ("assign_tasks".equals(name)) {
+            long id = number(args,"studentId"); authorize(actor,id); parseType(args);
+            JsonNode items = args.path("items");
+            if (!items.isArray() || items.isEmpty() || items.size() > 100) throw ApiFailure.invalid("Invalid task items");
+            List<String> details = new ArrayList<>();
+            for (JsonNode item : items) {
+                int from = integer(item,"pageFrom"), to = integer(item,"pageTo");
+                if (from < 1 || to > 604 || from > to) throw ApiFailure.invalid("Invalid page range");
+                LocalDate date = parseDate(item,"dueDate");
+                details.add(from + "–" + to + " · " + date);
+            }
+            String student = users.findById(id).orElseThrow(ApiFailure::missing).fullName;
+            return new Preview(object.toString(), student + ": " + String.join("; ", details) + (ru ? ". Создать задания после подтверждения." : ". Растағаннан кейін тапсырмалар беріледі."));
+        }
+        throw ApiFailure.invalid("Unknown action");
+    }
+
+    private static String localizedDay(DayOfWeek day, boolean ru) {
+        return (ru ? new String[]{"понедельник","вторник","среда","четверг","пятница","суббота","воскресенье"}
+                : new String[]{"дүйсенбі","сейсенбі","сәрсенбі","бейсенбі","жұма","сенбі","жексенбі"})[day.getValue()-1];
+    }
+
     @Transactional
     Object execute(String name, String rawArguments, String requestId) {
         User actor = auth.current();
@@ -100,7 +192,7 @@ class AiToolRegistry {
         Object result = switch (name) {
             case "find_students" -> findStudents(actor, text(args, "query", false), text(args, "groupCode", false));
             case "get_student_context" -> studentContext(actor, number(args, "studentId"));
-            case "get_group_progress" -> groupProgress(actor, requiredText(args, "groupCode"),
+            case "get_group_progress" -> groupProgress(actor, text(args, "groupCode", false),
                     optionalDate(args, "startDate"), optionalDate(args, "endDate"));
             case "get_missed_tasks" -> missedTasks(actor, optionalNumber(args, "studentId"), text(args, "groupCode", false));
             case "calculate_memorization_duration" -> memorizationDuration(integer(args, "remainingJuz"), integer(args, "pagesPerDay"));
@@ -144,7 +236,10 @@ class AiToolRegistry {
         out.put("studentId", student.id); out.put("fullName", student.fullName);
         out.put("groupCode", groupCode(profile.groupId)); out.put("memorizedJuz", profile.memorizedJuz);
         out.put("reinforcedJuz", profile.reinforcedJuz); out.put("needsRevisionJuz", profile.needsRevisionJuz);
-        out.put("recentProgress", progress.findByStudentIdOrderByDateDescIdDesc(studentId).stream().limit(20).map(this::progressMap).toList());
+        var recent = progress.findByStudentIdOrderByDateDescIdDesc(studentId).stream().limit(20).map(this::progressMap).toList();
+        out.put("recentProgress", recent);
+        out.put("hasRecordedMemorization", !recent.isEmpty() || profile.memorizedJuz > 0);
+        out.put("dataNote", "memorizedJuz is a recorded DB fact, never the user's requested goal. Zero without progress records does not establish what the student has learned.");
         out.put("recentLessons", lessons.findByStudentIdOrderByDateDesc(studentId).stream().limit(14).map(this::lessonMap).toList());
         out.put("tasks", tasks.findByStudentIdOrderByDueDateDescIdDesc(studentId).stream().limit(30).map(this::taskMap).toList());
         out.put("activePlans", plans.findByStudentIdAndStatusOrderByCreatedAtDesc(studentId, StudyPlanStatus.ACTIVE).stream().map(this::planMap).toList());
@@ -162,19 +257,59 @@ class AiToolRegistry {
         if (s.isAfter(today)) s = today;
         final LocalDate rangeStart = s;
         final LocalDate rangeEnd = e;
-        StudentGroup group = authorizeGroup(actor, code);
-        List<StudentProfile> members = profiles.findByGroupId(group.id);
-        List<Map<String, Object>> rows = members.stream().map(p -> {
+
+        List<StudentProfile> members = accessibleProfiles(actor, code);
+        List<String> unsubmittedStudents = new ArrayList<>();
+        int submittedTodayCount = 0;
+        int unsubmittedTodayCount = 0;
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (StudentProfile p : members) {
             User user = users.findById(p.userId).orElse(null);
-            if (user == null) return null;
+            if (user == null || user.status != AccountStatus.ACTIVE) continue;
+
             long entries = progress.findByStudentIdOrderByDateDescIdDesc(p.userId).stream()
                     .filter(x -> !x.date.isBefore(rangeStart) && !x.date.isAfter(rangeEnd)).count();
             long missed = lessons.findByStudentIdAndDateBetween(p.userId, rangeStart, rangeEnd).stream()
                     .filter(x -> x.status == LessonStatus.ABSENT || x.status == LessonStatus.NOT_COMPLETED).count();
-            return Map.<String, Object>of("studentId", p.userId, "fullName", user.fullName,
-                    "progressEntries", entries, "missedLessons", missed);
-        }).filter(java.util.Objects::nonNull).toList();
-        return Map.of("groupCode", code, "startDate", rangeStart, "endDate", rangeEnd, "students", rows);
+
+            DailyLesson todayLesson = lessons.findByStudentIdAndDate(p.userId, today).orElse(null);
+            LessonStatus todayStatus = todayLesson != null ? todayLesson.status : null;
+            boolean progressToday = progress.findFirstByStudentIdAndDateAndTypeOrderByIdDesc(p.userId, today, ProgressType.NEW_MEMORIZATION).isPresent()
+                    || progress.findFirstByStudentIdAndDateAndTypeOrderByIdDesc(p.userId, today, ProgressType.REVISION).isPresent();
+            boolean submittedToday = (todayStatus == LessonStatus.COMPLETED) || progressToday;
+
+            if (submittedToday) {
+                submittedTodayCount++;
+            } else {
+                unsubmittedTodayCount++;
+                unsubmittedStudents.add(user.fullName);
+            }
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("studentId", p.userId);
+            row.put("fullName", user.fullName);
+            row.put("groupCode", groupCode(p.groupId));
+            row.put("memorizedJuz", p.memorizedJuz);
+            row.put("reinforcedJuz", p.reinforcedJuz);
+            row.put("needsRevisionJuz", p.needsRevisionJuz);
+            row.put("progressEntries", entries);
+            row.put("missedLessons", missed);
+            row.put("todayStatus", todayStatus != null ? todayStatus.name() : "NOT_RECORDED");
+            row.put("submittedToday", submittedToday);
+            rows.add(row);
+        }
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("groupCode", code != null && !code.isBlank() ? code : "ALL_ASSIGNED");
+        out.put("startDate", rangeStart);
+        out.put("endDate", rangeEnd);
+        out.put("totalStudents", rows.size());
+        out.put("submittedTodayCount", submittedTodayCount);
+        out.put("unsubmittedTodayCount", unsubmittedTodayCount);
+        out.put("unsubmittedStudents", unsubmittedStudents);
+        out.put("students", rows);
+        return out;
     }
 
     private List<Map<String, Object>> missedTasks(User actor, Long studentId, String code) {
@@ -296,15 +431,11 @@ class AiToolRegistry {
     private Map<String, Object> lessonMap(DailyLesson l) { return Map.of("date", l.date, "status", l.status); }
     private Map<String, Object> taskMap(StudentTask t) { return Map.of("taskId",t.id,"studentId",t.studentId,"type",t.type,"pageFrom",t.pageFrom,"pageTo",t.pageTo,"dueDate",t.dueDate,"completed",t.completed); }
     private void record(long actor, String request, String tool, String status, String summary) {
-        try {
-            AiActionAudit a = new AiActionAudit();
+        AiActionAudit a = new AiActionAudit();
             a.actorId = actor; a.requestId = request; a.toolName = tool;
             a.status = status; a.resultSummary = summary; aiAudit.save(a);
-        } catch (Exception ignored) {
-            // Audit failure should not break tool execution
-        }
     }
-    private String summarize(Object result) { String s=json.valueToTree(result).toString(); return s.length()>1000?s.substring(0,1000):s; }
+    private String summarize(Object result) { return "Completed"; }
 
     private static ProgressType parseType(JsonNode n) { try{return ProgressType.valueOf(requiredText(n,"type"));}catch(Exception e){throw ApiFailure.invalid("Invalid plan type");} }
     private static LocalDate parseDate(JsonNode n,String k){try{return LocalDate.parse(requiredText(n,k));}catch(Exception e){throw ApiFailure.invalid("Invalid date");}}
@@ -322,7 +453,15 @@ class AiToolRegistry {
     private static boolean bool(JsonNode n,String k,boolean fallback){JsonNode v=n.get(k);return v==null?fallback:v.asBoolean(fallback);}
     private static Set<DayOfWeek> restDays(JsonNode n){Set<DayOfWeek>s=EnumSet.noneOf(DayOfWeek.class);JsonNode a=n.path("restDays");if(a.isMissingNode()||a.isNull())return s;if(!a.isArray())throw ApiFailure.invalid("restDays must be an array");for(JsonNode v:a){try{s.add(DayOfWeek.valueOf(v.asText().toUpperCase(Locale.ROOT)));}catch(Exception e){throw ApiFailure.invalid("Use English day names in restDays");}}return s;}
 
-    private static Map<String,Object> tool(String name,String description,Map<String,Object> properties,List<String> required){return Map.of("type","function","function",Map.of("name",name,"description",description,"parameters",Map.of("type","object","properties",properties,"required",required,"additionalProperties",false)));}
+    private static Map<String,Object> tool(String name,String description,Map<String,Object> properties,List<String> required){
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("type", "object");
+        params.put("properties", properties);
+        if (required != null && !required.isEmpty()) {
+            params.put("required", required);
+        }
+        return Map.of("type","function","function",Map.of("name",name,"description",description,"parameters",params));
+    }
     private static Map<String,Object> props(Object... pairs){Map<String,Object>m=new LinkedHashMap<>();for(int i=0;i<pairs.length;i+=2)m.put((String)pairs[i],pairs[i+1]);return m;}
     private static Map<String,Object> str(String d){return Map.of("type","string","description",d);}
     private static Map<String,Object> integer(String d){return Map.of("type","integer","description",d);}
@@ -330,5 +469,5 @@ class AiToolRegistry {
     private static Map<String,Object> bool(String d){return Map.of("type","boolean","description",d);}
     private static Map<String,Object> enumString(String... values){return Map.of("type","string","enum",values);}
     private static Map<String,Object> arrayStrings(String d){return Map.of("type","array","description",d,"items",Map.of("type","string","enum",DayOfWeek.values()));}
-    private static Map<String,Object> arrayObjects(String d){return Map.of("type","array","description",d,"maxItems",100,"items",Map.of("type","object","properties",props("pageFrom",Map.of("type","integer"),"pageTo",Map.of("type","integer"),"dueDate",Map.of("type","string","format","date"),"note",Map.of("type","string")),"required",List.of("pageFrom","pageTo","dueDate"),"additionalProperties",false));}
+    private static Map<String,Object> arrayObjects(String d){return Map.of("type","array","description",d,"maxItems",100,"items",Map.of("type","object","properties",props("pageFrom",Map.of("type","integer"),"pageTo",Map.of("type","integer"),"dueDate",Map.of("type","string","format","date"),"note",Map.of("type","string")),"required",List.of("pageFrom","pageTo","dueDate")));}
 }

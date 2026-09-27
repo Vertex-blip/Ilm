@@ -74,7 +74,26 @@ final class ApiDtos {
                    Map<LessonStatus, Long> month) { }
     record OwnSummary(long progressEntries, Map<LessonStatus, Long> week,
                       Map<LessonStatus, Long> month) { }
-    record AiChatRequest(@NotBlank @Size(max = 4000) String message, boolean previewOnly) { }
+    record AiChatRequest(
+            @NotBlank @Size(max = 4000) String message,
+            boolean previewOnly,
+            Long studentId,
+            String groupCode,
+            java.util.UUID conversationId,
+            java.util.UUID confirmationId
+    ) {
+        public AiChatRequest(String message, boolean previewOnly) {
+            this(message, previewOnly, null, null, null, null);
+        }
+        public AiChatRequest(String message, boolean previewOnly, Long studentId, String groupCode) {
+            this(message, previewOnly, studentId, groupCode, null, null);
+        }
+    }
     record AiChatResponse(String requestId, String answer, List<String> actions, String model,
-                          boolean readyToConfirm) { }
+                          boolean readyToConfirm, java.util.UUID conversationId,
+                          AiHistoryDtos.PendingAction pendingAction, boolean replayed) {
+        AiChatResponse(String requestId, String answer, List<String> actions, String model, boolean readyToConfirm) {
+            this(requestId, answer, actions, model, readyToConfirm, null, null, false);
+        }
+    }
 }

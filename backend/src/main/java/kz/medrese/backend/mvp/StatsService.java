@@ -4,6 +4,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.EnumMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -26,9 +27,10 @@ class StatsService {
     }
 
     @Transactional(readOnly = true)
-    ApiDtos.Summary staffSummary() {
+    StatsDtos.StaffSummary staffSummary() {
         StudentService.requireStaff(auth.current());
-        List<ApiDtos.StudentView> visible = students.list();
+        List<ApiDtos.StudentView> visible = students.list().stream()
+                .filter(student -> student.status() == AccountStatus.ACTIVE).toList();
         Set<Long> ids = visible.stream().map(ApiDtos.StudentView::id).collect(Collectors.toSet());
         LocalDate today = LocalDate.now(LearningService.SCHOOL_ZONE);
         LocalDate weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
@@ -39,9 +41,9 @@ class StatsService {
         Map<String, Long> byGroup = Map.of(
                 "GROUP_1", visible.stream().filter(v -> "GROUP_1".equals(v.groupCode())).count(),
                 "GROUP_2", visible.stream().filter(v -> "GROUP_2".equals(v.groupCode())).count());
-        return new ApiDtos.Summary(visible.size(), byGroup,
+        return new StatsDtos.StaffSummary(visible.size(), byGroup,
                 counts(recent, today, today), counts(recent, weekStart, today),
-                counts(recent, monthStart, today));
+                counts(recent, monthStart, today), period(recent, weekStart, today), period(recent, monthStart, today));
     }
 
     @Transactional(readOnly = true)
@@ -55,6 +57,24 @@ class StatsService {
         List<DailyLesson> recent = lessons.findByStudentIdAndDateBetween(actor.id, first, today);
         return new ApiDtos.OwnSummary(progress.countByStudentId(actor.id),
                 counts(recent, weekStart, today), counts(recent, monthStart, today));
+    }
+
+    static StatsDtos.Period period(List<DailyLesson> lessons, LocalDate from, LocalDate to) {
+        Map<LessonStatus, Long> totals = counts(lessons, from, to);
+        long total = totals.values().stream().mapToLong(Long::longValue).sum();
+        long attended = total - totals.get(LessonStatus.ABSENT);
+        List<StatsDtos.Day> daily = new ArrayList<>();
+        for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
+            Map<LessonStatus, Long> day = counts(lessons, date, date);
+            daily.add(new StatsDtos.Day(date, day.get(LessonStatus.COMPLETED), day.get(LessonStatus.PARTIAL),
+                    day.get(LessonStatus.NOT_COMPLETED), day.get(LessonStatus.ABSENT),
+                    day.values().stream().mapToLong(Long::longValue).sum()));
+        }
+        // A lesson mark is one student's result on one day, not a unique student.
+        // Partial / not completed describe work quality; only ABSENT means not present.
+        return new StatsDtos.Period(from, to, total, attended,
+                total == 0 ? 0 : (int) Math.round(100.0 * attended / total),
+                total == 0 ? 0 : (int) Math.round(100.0 * totals.get(LessonStatus.COMPLETED) / total), daily);
     }
 
     private static Map<LessonStatus, Long> counts(List<DailyLesson> lessons, LocalDate from, LocalDate to) {

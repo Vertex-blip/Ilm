@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { adminApi, type GroupCode } from '../../api/admin';
-import { useLanguage } from '../../context/LanguageContext';
+import { useLanguage } from '../../context/useLanguage';
 import type { UserView } from '../../types/api';
 
 export const TeachersScreen: React.FC = () => {
@@ -13,7 +13,7 @@ export const TeachersScreen: React.FC = () => {
   const [groupCodes, setGroupCodes] = useState<GroupCode[]>([]);
   const [error, setError] = useState('');
   const reload = async () => setTeachers((await adminApi.users()).filter(u => u.role === 'TEACHER'));
-  useEffect(() => { reload().catch(e => setError(String(e))); }, []);
+  useEffect(() => { void Promise.resolve().then(reload).catch(e => setError(String(e))); }, []);
   const startEdit = async (teacher: UserView) => {
     try { const groups = await adminApi.groups(teacher.id); setEditing(teacher.id); setUsername(teacher.email); setFullName(teacher.fullName); setGroupCodes(groups.groupCodes); setTemporaryPassword(''); }
     catch (e) { setError(String(e)); }

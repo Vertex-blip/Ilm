@@ -4,12 +4,14 @@ import { sessionManager, SessionExpiredError, isSessionOrAbortError } from './se
 export class ApiError extends Error {
   status: number;
   errorTitle: string;
+  code?: string;
 
-  constructor(status: number, message: string, errorTitle: string = 'Қате') {
+  constructor(status: number, message: string, errorTitle: string = 'Қате', code?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.errorTitle = errorTitle;
+    this.code = code;
   }
 }
 
@@ -131,23 +133,6 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
       throw new SessionExpiredError('Request discarded because session changed');
     }
 
-    // If 403 occurred on CSRF-protected endpoint, it might be due to an expired/missing CSRF token
-    if (response.status === 403 && requiresCsrf && !options.isRetry) {
-      // Invalidate and retry once with fresh CSRF token
-      invalidateCsrfToken();
-      try {
-        const freshCsrf = await getCsrfToken(true);
-        headers['X-CSRF-TOKEN'] = freshCsrf;
-        return await request<T>(endpoint, {
-          ...options,
-          headers,
-          isRetry: true,
-        });
-      } catch {
-        // Fall through to standard error handling below
-      }
-    }
-
     if (response.status === 204) {
       return {} as T;
     }
@@ -158,23 +143,38 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
     if (!response.ok) {
       let errorMessage = 'Серверде қате орын алды';
       let errorTitle = 'Қате';
+      let errorCode: string | undefined;
 
       if (isJson) {
         try {
           const errorData = (await response.json()) as ApiErrorResponse;
           errorMessage = errorData.message || errorMessage;
           errorTitle = errorData.error || errorTitle;
+          errorCode = errorData.code;
         } catch {
           // keep fallback
         }
-      } else {
-        const text = await response.text();
-        if (text) errorMessage = text;
+      }
+
+      // Retry only a rejected CSRF check; never replay a forbidden write.
+      if (response.status === 403 && requiresCsrf && !options.isRetry &&
+          (errorCode === 'CSRF_INVALID' || errorMessage === 'Invalid CSRF token')) {
+        invalidateCsrfToken();
+        await getCsrfToken(true);
+        return request<T>(endpoint, { ...options, isRetry: true });
+      }
+
+      const publicAuth = endpoint === '/api/auth/login' || endpoint === '/api/auth/register';
+      if (response.status === 401 && !publicAuth && sessionManager.getUserIdentity()) {
+        sessionManager.expireSession();
+        if (endpoint !== '/api/auth/logout' && !options.skipGenerationCheck) {
+          throw new SessionExpiredError();
+        }
       }
 
       // Map common status codes to human-readable text
       if (response.status === 401) {
-        errorMessage = 'Логин немесе құпия сөз қате енгізілді';
+        errorMessage = publicAuth ? 'Логин немесе құпия сөз қате енгізілді' : 'Сессия аяқталды. Қайта кіріңіз.';
         errorTitle = 'Кіру қатесі';
       } else if (response.status === 403) {
         if (!errorMessage || errorMessage === 'Access denied') {
@@ -191,7 +191,7 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
         errorTitle = 'Қайшылық';
       }
 
-      throw new ApiError(response.status, errorMessage, errorTitle);
+      throw new ApiError(response.status, errorMessage, errorTitle, errorCode);
     }
 
     // Verify generation again before parsing data

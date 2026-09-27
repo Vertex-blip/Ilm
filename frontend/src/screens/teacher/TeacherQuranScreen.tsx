@@ -8,7 +8,7 @@ import { learningApi } from '../../api/learning';
 import { isSessionOrAbortError } from '../../api/sessionManager';
 import { formatJournalEntry } from '../../data/quranPages';
 import type { ProgressType, ProgressView, StudentView } from '../../types/api';
-import { useLanguage } from '../../context/LanguageContext';
+import { useLanguage } from '../../context/useLanguage';
 
 interface JournalSelection { student: StudentView; type: ProgressType; entry?: ProgressView | null; }
 
@@ -35,7 +35,7 @@ export const TeacherQuranScreen: React.FC = () => {
     } finally { setLoading(false); }
   }, [date, t.journalLoadError]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
   const visible = useMemo(() => students.filter((student) => group === 'ALL' || student.groupCode === group), [students, group]);
   const findEntry = (studentId: number, type: ProgressType) => entries.find((entry) => entry.studentId === studentId && entry.type === type);
@@ -134,4 +134,3 @@ export const TeacherQuranScreen: React.FC = () => {
     </div>
   );
 };
-

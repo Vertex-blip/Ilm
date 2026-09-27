@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { studentApi } from '../../api/students';
 import { Modal } from '../common/Modal';
 
@@ -6,15 +6,11 @@ interface Props { isOpen: boolean; onClose: () => void; studentId: number; onSuc
 
 export const StudentPhotoModal: React.FC<Props> = ({ isOpen, onClose, studentId, onSuccess }) => {
   const [photo, setPhoto] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  const preview = useMemo(() => photo ? URL.createObjectURL(photo) : null, [photo]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!photo) { setPreview(null); return; }
-    const url = URL.createObjectURL(photo); setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [photo]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();

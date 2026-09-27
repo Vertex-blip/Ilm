@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useLanguage } from '../../context/LanguageContext';
+import { useLanguage } from '../../context/useLanguage';
 import { Header } from '../../components/common/Header';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
@@ -33,11 +33,11 @@ export const StudentQuranScreen: React.FC = () => {
         if (mounted) setIsLoading(false);
       }
     };
-    fetchProgress();
+    void Promise.resolve().then(fetchProgress);
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [t.quranLoadError]);
 
   const formatDate = (dateStr: string) => {
     try {

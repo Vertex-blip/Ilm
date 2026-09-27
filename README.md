@@ -9,7 +9,7 @@ database access. Exact page/date allocation is calculated in Java.
 Runtime configuration (backend secrets/environment only):
 
 - `GROQ_API_KEY` — required to call Groq; never expose it to the frontend.
-- `GROQ_MODEL` — optional, defaults to `openai/gpt-oss-120b`.
+- `GROQ_MODEL` — optional, defaults to `openai/gpt-oss-120b` (custom tool calling enabled).
 - `GROQ_BASE_URL` and `GROQ_TIMEOUT_SECONDS` — optional provider settings.
 
 A production-oriented application for managing Medrese (Islamic school) workflows —

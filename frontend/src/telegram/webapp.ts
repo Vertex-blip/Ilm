@@ -34,12 +34,13 @@ interface TelegramWebApp {
   ready: () => void;
   expand: () => void;
   close: () => void;
-  BackButton: TelegramBackButton;
-  HapticFeedback: TelegramHapticFeedback;
-  setHeaderColor: (color: string) => void;
-  setBackgroundColor: (color: string) => void;
-  onEvent: (eventType: string, eventHandler: () => void) => void;
-  offEvent: (eventType: string, eventHandler: () => void) => void;
+  isVersionAtLeast?: (version: string) => boolean;
+  BackButton?: TelegramBackButton;
+  HapticFeedback?: TelegramHapticFeedback;
+  setHeaderColor?: (color: string) => void;
+  setBackgroundColor?: (color: string) => void;
+  onEvent?: (eventType: string, eventHandler: () => void) => void;
+  offEvent?: (eventType: string, eventHandler: () => void) => void;
 }
 
 declare global {
@@ -61,6 +62,21 @@ export function getTelegramWebApp(): TelegramWebApp | null {
   return null;
 }
 
+export function isVersionAtLeast(webapp: TelegramWebApp | null, requiredVersion: string): boolean {
+  if (!webapp) return false;
+  if (typeof webapp.isVersionAtLeast === 'function') {
+    return webapp.isVersionAtLeast(requiredVersion);
+  }
+  if (typeof webapp.version === 'string') {
+    const [reqMajor = 0, reqMinor = 0] = requiredVersion.split('.').map(Number);
+    const [curMajor = 0, curMinor = 0] = webapp.version.split('.').map(Number);
+    if (curMajor > reqMajor) return true;
+    if (curMajor === reqMajor) return curMinor >= reqMinor;
+    return false;
+  }
+  return false;
+}
+
 /**
  * Initialize Telegram WebApp cleanly
  */
@@ -69,15 +85,21 @@ export function initTelegramApp() {
   if (!webapp) return;
 
   try {
-    webapp.ready();
-    webapp.expand();
-
-    // Configure header and background colors matching institutional theme
-    if (typeof webapp.setHeaderColor === 'function') {
-      webapp.setHeaderColor('#134E3F');
+    if (typeof webapp.ready === 'function') {
+      webapp.ready();
     }
-    if (typeof webapp.setBackgroundColor === 'function') {
-      webapp.setBackgroundColor('#F9F9F7');
+    if (typeof webapp.expand === 'function') {
+      webapp.expand();
+    }
+
+    // Configure header and background colors matching institutional theme only on v6.1+
+    if (isVersionAtLeast(webapp, '6.1')) {
+      if (typeof webapp.setHeaderColor === 'function') {
+        webapp.setHeaderColor('#134E3F');
+      }
+      if (typeof webapp.setBackgroundColor === 'function') {
+        webapp.setBackgroundColor('#F9F9F7');
+      }
     }
   } catch (err) {
     console.warn('Telegram WebApp initialization notice:', err);
@@ -85,7 +107,7 @@ export function initTelegramApp() {
 }
 
 /**
- * Trigger subtle haptic feedback if running inside Telegram
+ * Trigger subtle haptic feedback if running inside Telegram (v6.1+)
  */
 export function triggerHaptic(
   type: 'impact' | 'success' | 'warning' | 'error' = 'impact',
@@ -93,6 +115,7 @@ export function triggerHaptic(
 ) {
   const webapp = getTelegramWebApp();
   if (!webapp?.HapticFeedback) return;
+  if (!isVersionAtLeast(webapp, '6.1')) return;
 
   try {
     if (type === 'impact') {
@@ -106,11 +129,12 @@ export function triggerHaptic(
 }
 
 /**
- * Hook up Telegram's native back button
+ * Hook up Telegram's native back button (v6.1+)
  */
 export function setTelegramBackButton(onBack: (() => void) | null) {
   const webapp = getTelegramWebApp();
   if (!webapp?.BackButton) return;
+  if (!isVersionAtLeast(webapp, '6.1')) return;
 
   try {
     if (onBack) {

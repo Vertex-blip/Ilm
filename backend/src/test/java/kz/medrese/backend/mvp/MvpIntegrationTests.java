@@ -3,9 +3,14 @@ package kz.medrese.backend.mvp;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Base64;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +19,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -55,6 +61,7 @@ class MvpIntegrationTests {
     @Autowired AiToolRegistry aiTools;
     @Autowired PasswordEncoder passwords;
     @Autowired JdbcTemplate jdbc;
+    @Autowired TeacherAvatarRepository avatars;
 
     User admin;
     User teacher;
@@ -65,6 +72,7 @@ class MvpIntegrationTests {
     StudentGroup group2;
 
     @BeforeEach void setup() {
+        avatars.deleteAll();
         aiActionAudit.deleteAll();
         planItems.deleteAll();
         plans.deleteAll();
@@ -114,24 +122,25 @@ class MvpIntegrationTests {
     }
 
     @Test void unknownAndProtectedPathsAreDeniedWithoutInternals() throws Exception {
-        String body = mvc.perform(get("/api/students")).andExpect(status().isForbidden())
+        String body = mvc.perform(get("/api/students")).andExpect(status().isUnauthorized())
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).doesNotContain("Exception", "java.", "org.springframework", "password_hash");
-        mvc.perform(get("/api/unknown")).andExpect(status().isForbidden());
-        mvc.perform(post("/api/health").with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/unknown")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/health").with(csrf())).andExpect(status().isUnauthorized());
     }
 
-    @Test void unauthenticatedProtectedEndpointsReturn403AndCspHeadersPresent() throws Exception {
+    @Test void unauthenticatedProtectedEndpointsReturn401AndCspHeadersPresent() throws Exception {
         mvc.perform(get("/api/students"))
-                .andExpect(status().isForbidden())
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"))
                 .andExpect(header().string("Content-Security-Policy", "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org https://t.me https://*.t.me"))
                 .andExpect(header().doesNotExist("X-Frame-Options"));
 
         mvc.perform(get("/api/admin/users"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
 
         mvc.perform(post("/api/ai/chat").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"hello\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test void csrfIsRequiredForRegistrationAndLogin() throws Exception {
@@ -177,7 +186,7 @@ class MvpIntegrationTests {
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
         mvc.perform(post("/api/auth/logout").cookie(session).with(csrf()))
                 .andExpect(status().isNoContent());
-        mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isUnauthorized());
     }
 
     @Test void httpsSessionCookieIsSecure() throws Exception {
@@ -186,7 +195,10 @@ class MvpIntegrationTests {
                 .content("{\"email\":\"student@example.com\",\"password\":\"ValidPassword123\"}"))
                 .andExpect(status().isOk())
                 .andExpect(cookie().secure("SESSION", true))
-                .andExpect(cookie().httpOnly("SESSION", true));
+                .andExpect(cookie().httpOnly("SESSION", true))
+                .andExpect(cookie().maxAge("SESSION", 14 * 24 * 60 * 60))
+                .andExpect(cookie().path("SESSION", "/"))
+                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("SameSite=Lax")));
     }
 
     @Test void pendingCanSeeProfileButCannotUseLearningApi() throws Exception {
@@ -205,7 +217,8 @@ class MvpIntegrationTests {
         student.status = AccountStatus.BLOCKED;
         users.save(student);
         mvc.perform(get("/api/auth/me").cookie(session))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_BLOCKED"));
+        mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isUnauthorized());
     }
 
     @Test void studentCannotViewOtherStudentOrChangeGroupOrRole() throws Exception {
@@ -221,14 +234,18 @@ class MvpIntegrationTests {
                 .andExpect(status().isForbidden());
     }
 
-    @Test void activeTeacherCanManageAllGroupsAndPendingStudents() throws Exception {
+    @Test void activeTeacherCanOnlyManageAssignedGroupsAndAdminCanApprovePendingStudents() throws Exception {
         mvc.perform(get("/api/students/" + student.id).with(user(teacher.email).roles("TEACHER")))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/students/" + other.id).with(user(teacher.email).roles("TEACHER")))
-                .andExpect(status().isOk());
+                .andExpect(status().isForbidden());
         mvc.perform(post("/api/students/" + pending.id + "/approve").with(user(teacher.email).roles("TEACHER"))
                 .with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"groupCode\":\"GROUP_2\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/students/" + pending.id + "/approve").with(user(admin.email).roles("ADMIN"))
+                .with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"groupCode\":\"GROUP_1\"}"))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/students/" + pending.id).with(user(teacher.email).roles("TEACHER")))
                 .andExpect(status().isOk());
@@ -311,7 +328,7 @@ class MvpIntegrationTests {
         mvc.perform(put("/api/students/" + other.id + "/lessons/" + date)
                 .with(user(teacher.email).roles("TEACHER")).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\"}"))
-                .andExpect(status().isOk());
+                .andExpect(status().isForbidden());
         mvc.perform(put(path).with(user(teacher.email).roles("TEACHER")).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\"}"))
                 .andExpect(status().isOk());
@@ -332,14 +349,14 @@ class MvpIntegrationTests {
         mvc.perform(post("/api/students/" + other.id + "/quran-progress")
                 .with(user(teacher.email).roles("TEACHER")).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(payload))
-                .andExpect(status().isCreated());
+                .andExpect(status().isForbidden());
         String body = mvc.perform(post("/api/students/" + student.id + "/quran-progress")
                 .with(user(teacher.email).roles("TEACHER")).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(payload))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         JsonNode created = json.readTree(body);
         mvc.perform(get("/api/students/me/quran-progress").with(user(other.email).roles("STUDENT")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(put("/api/students/" + other.id + "/quran-progress/" + created.get("id").asLong())
                 .with(user(admin.email).roles("ADMIN")).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(payload))
@@ -357,11 +374,11 @@ class MvpIntegrationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.text").doesNotExist());
     }
 
-    @Test void statisticsShowAllStudentsToTeachersAndOwnDataToStudents() throws Exception {
+    @Test void statisticsShowAssignedStudentsToTeachersAndOwnDataToStudents() throws Exception {
         mvc.perform(get("/api/stats").with(user(teacher.email).roles("TEACHER")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.totalStudents").value(3))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalStudents").value(1))
                 .andExpect(jsonPath("$.studentsPerGroup.GROUP_1").value(1))
-                .andExpect(jsonPath("$.studentsPerGroup.GROUP_2").value(1));
+                .andExpect(jsonPath("$.studentsPerGroup.GROUP_2").value(0));
         mvc.perform(get("/api/stats/me").with(user(student.email).roles("STUDENT")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.progressEntries").value(0));
         mvc.perform(get("/api/stats").with(user(student.email).roles("STUDENT")))
@@ -471,6 +488,100 @@ class MvpIntegrationTests {
         assertThat(missed).hasSize(1);
         assertThatThrownBy(() -> aiTools.execute("get_student_context", "{\"studentId\":" + other.id + "}", "denied-test"))
                 .isInstanceOf(ApiFailure.class).satisfies(e -> assertThat(((ApiFailure)e).status().value()).isEqualTo(403));
+    }
+
+    @Test void expiredJdbcSessionReturns401ForReadsAndStaleCsrfWrites() throws Exception {
+        Cookie session = loginTeacher();
+        String sessionId = new String(Base64.getDecoder().decode(session.getValue()), StandardCharsets.UTF_8);
+        assertThat(jdbc.queryForObject("SELECT MAX_INACTIVE_INTERVAL FROM medrese.SPRING_SESSION WHERE SESSION_ID = ?",
+                Integer.class, sessionId)).isEqualTo(14 * 24 * 60 * 60);
+        // Expiry is a server-side decision, even if a client still possesses its old cookie/token.
+        jdbc.update("UPDATE medrese.SPRING_SESSION SET LAST_ACCESS_TIME = 1, EXPIRY_TIME = 1 WHERE SESSION_ID = ?", sessionId);
+        mvc.perform(post("/api/teacher/profile/avatar").cookie(session).header("X-CSRF-TOKEN", "stale"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
+        mvc.perform(get("/api/auth/me").cookie(session))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
+    }
+
+    @Test void realLoginRotatesSessionAndCsrfWhileLogoutRevokesTheDatabaseSession() throws Exception {
+        var beforeLogin = mvc.perform(get("/api/auth/csrf")).andExpect(status().isOk()).andReturn().getResponse();
+        Cookie anonymousSession = beforeLogin.getCookie("SESSION");
+        String oldToken = json.readTree(beforeLogin.getContentAsString()).get("token").asText();
+        Cookie loggedIn = mvc.perform(post("/api/auth/login").cookie(anonymousSession)
+                .header("X-CSRF-TOKEN", oldToken).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"teacher@example.com\",\"password\":\"ValidPassword123\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getCookie("SESSION");
+        assertThat(loggedIn).isNotNull();
+        assertThat(loggedIn.getValue()).isNotEqualTo(anonymousSession.getValue());
+        assertThat(loggedIn.getMaxAge()).isEqualTo(14 * 24 * 60 * 60);
+        mvc.perform(get("/api/auth/me").cookie(anonymousSession)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me").cookie(loggedIn)).andExpect(status().isOk());
+        mvc.perform(post("/api/auth/logout").cookie(loggedIn).header("X-CSRF-TOKEN", oldToken))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        String newToken = json.readTree(mvc.perform(get("/api/auth/csrf").cookie(loggedIn))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("token").asText();
+        assertThat(newToken).isNotEqualTo(oldToken);
+        mvc.perform(post("/api/auth/logout").cookie(loggedIn).header("X-CSRF-TOKEN", newToken))
+                .andExpect(status().isNoContent()).andExpect(cookie().maxAge("SESSION", 0));
+        mvc.perform(get("/api/auth/me").cookie(loggedIn)).andExpect(status().isUnauthorized());
+        String sessionId = new String(Base64.getDecoder().decode(loggedIn.getValue()), StandardCharsets.UTF_8);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM medrese.SPRING_SESSION WHERE SESSION_ID = ?",
+                Integer.class, sessionId)).isZero();
+    }
+
+    @Test void authenticatedForbiddenIsDistinctFromAnExpiredSession() throws Exception {
+        Cookie session = loginTeacher();
+        mvc.perform(get("/api/admin/users").cookie(session)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+        mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isOk());
+    }
+
+    @Test void teacherProfileCountsAssignedStudentsAndDoesNotInventContactFields() throws Exception {
+        mvc.perform(get("/api/teacher/profile").with(user(teacher.email).roles("TEACHER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(teacher.id))
+                .andExpect(jsonPath("$.groups.length()").value(1)).andExpect(jsonPath("$.groups[0]").value("GROUP_1"))
+                .andExpect(jsonPath("$.studentCount").value(1)).andExpect(jsonPath("$.email").value(teacher.email))
+                .andExpect(jsonPath("$.phone").isEmpty()).andExpect(jsonPath("$.avatarUrl").isEmpty());
+        teacher.email = "teacherusername";
+        users.save(teacher);
+        mvc.perform(get("/api/teacher/profile").with(user(teacher.email).roles("TEACHER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.username").value("teacherusername"))
+                .andExpect(jsonPath("$.email").isEmpty());
+        mvc.perform(get("/api/teacher/profile").with(user(student.email).roles("TEACHER")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test void teacherAvatarIsPrivateValidatedAndCanOnlyBeChangedByItsOwner() throws Exception {
+        var image = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(4, 3, BufferedImage.TYPE_INT_RGB), "png", image);
+        MockMultipartFile file = new MockMultipartFile("file", "../../arbitrary.png", "image/png", image.toByteArray());
+        User anotherTeacher = create("another-teacher", Role.TEACHER, AccountStatus.ACTIVE, null);
+        mvc.perform(multipart("/api/teacher/profile/avatar").file(file).param("teacherId", anotherTeacher.id.toString())
+                .with(user(teacher.email).roles("TEACHER")).with(csrf()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.avatarUrl").isNotEmpty());
+        assertThat(avatars.findById(teacher.id)).isPresent();
+        assertThat(avatars.findById(anotherTeacher.id)).isEmpty();
+        mvc.perform(get("/api/teacher/profile/avatar").with(user(teacher.email).roles("TEACHER")))
+                .andExpect(status().isOk()).andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+        mvc.perform(get("/api/teacher/profile/avatar").with(user(anotherTeacher.email).roles("TEACHER")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/teacher/profile/avatar").with(user(student.email).roles("STUDENT")))
+                .andExpect(status().isForbidden());
+        mvc.perform(multipart("/api/teacher/profile/avatar").file(new MockMultipartFile("file", "unsafe.png", "image/png",
+                "<svg onload='alert(1)'/>".getBytes(StandardCharsets.UTF_8)))
+                .with(user(teacher.email).roles("TEACHER")).with(csrf())).andExpect(status().isBadRequest());
+        mvc.perform(delete("/api/teacher/profile/avatar").with(user(teacher.email).roles("TEACHER")).with(csrf()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.avatarUrl").isEmpty());
+        mvc.perform(get("/api/teacher/profile/avatar").with(user(teacher.email).roles("TEACHER")))
+                .andExpect(status().isNotFound());
+    }
+
+    private Cookie loginTeacher() throws Exception {
+        return mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"teacher@example.com\",\"password\":\"ValidPassword123\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getCookie("SESSION");
     }
 
     private void authenticateTeacher() {

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Modal } from '../common/Modal';
 import { learningApi } from '../../api/learning';
-import { useLanguage } from '../../context/LanguageContext';
+import { useLanguage } from '../../context/useLanguage';
 import type { ProgressType } from '../../types/api';
 
 interface Props { isOpen: boolean; onClose: () => void; studentId: number; onSuccess: () => void; }

@@ -68,7 +68,14 @@ class StudentService {
                 .collect(Collectors.toMap(profile -> profile.userId, Function.identity()));
         Map<Long, String> groupById = groups.findAll().stream()
                 .collect(Collectors.toMap(group -> group.id, group -> group.code));
-        return studentUsers.stream().map(student -> {
+        Set<Long> assigned = teacherGroups.findByTeacherId(actor.id).stream()
+                .map(assignment -> assignment.groupId).collect(Collectors.toSet());
+        return studentUsers.stream().filter(student -> {
+            if (actor.role == Role.ADMIN) return true;
+            StudentProfile profile = profileByUser.get(student.id);
+            return profile != null && (assigned.contains(profile.groupId)
+                    || (profile.groupId == null && student.status == AccountStatus.PENDING && !assigned.isEmpty()));
+        }).map(student -> {
             StudentProfile studentProfile = profileByUser.get(student.id);
             if (studentProfile == null) throw ApiFailure.missing();
             String groupCode = studentProfile.groupId == null ? null : groupById.get(studentProfile.groupId);
@@ -88,6 +95,7 @@ class StudentService {
         requireStaff(actor);
         validateBreakdown(input.memorizedJuz(), input.reinforcedJuz(), input.needsRevisionJuz());
         StudentGroup studentGroup = group(input.groupCode());
+        requireGroupAccess(actor, studentGroup.id);
 
         User student = new User();
         student.email = "student-" + UUID.randomUUID() + "@ilm.invalid";
@@ -117,6 +125,13 @@ class StudentService {
         User student = users.findById(studentId).orElseThrow(ApiFailure::missing);
         if (student.role != Role.STUDENT) throw ApiFailure.missing();
         StudentProfile profile = profile(studentId);
+        if (actor.role != Role.ADMIN) {
+            if (profile.groupId == null && student.status == AccountStatus.PENDING) {
+                if (!teacherGroups.existsByTeacherId(actor.id)) throw ApiFailure.forbidden();
+            } else {
+                requireGroupAccess(actor, profile.groupId);
+            }
+        }
         return profile;
     }
 
@@ -128,6 +143,7 @@ class StudentService {
         if (student.role != Role.STUDENT) throw ApiFailure.missing();
         if (student.status != AccountStatus.PENDING) throw ApiFailure.conflict("Student is not pending");
         StudentGroup group = group(input.groupCode());
+        requireGroupAccess(actor, group.id);
         StudentProfile profile = profile(studentId);
         profile.groupId = group.id;
         student.status = AccountStatus.ACTIVE;
@@ -145,6 +161,7 @@ class StudentService {
         User student = users.findById(studentId).orElseThrow(ApiFailure::missing);
         if (student.status == AccountStatus.PENDING) throw ApiFailure.conflict("Approve the student first");
         StudentGroup group = group(input.groupCode());
+        requireGroupAccess(actor, group.id);
         if (!group.id.equals(profile.groupId)) {
             profile.groupId = group.id;
             profiles.save(profile);
@@ -195,13 +212,13 @@ class StudentService {
         if (actor.role == Role.STUDENT) {
             if (!actor.id.equals(studentId)) throw ApiFailure.forbidden();
         } else {
-            requireStaff(actor);
+            authorize(studentId);
         }
         StudentProfile profile = profile(studentId);
         if (profile.photoData == null || profile.photoContentType == null) throw ApiFailure.missing();
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(profile.photoContentType))
-                .cacheControl(CacheControl.maxAge(java.time.Duration.ofHours(1)).cachePrivate())
+                .cacheControl(CacheControl.noStore())
                 .body(profile.photoData);
     }
 

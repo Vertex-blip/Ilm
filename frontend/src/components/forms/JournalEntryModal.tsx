@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Modal } from '../common/Modal';
-import { useLanguage } from '../../context/LanguageContext';
+import { useLanguage } from '../../context/useLanguage';
 import { learningApi } from '../../api/learning';
 import { getSurahForPage, getPageJuz, getJuzPageRange } from '../../data/quranPages';
 import { SURAHS } from '../../data/surahs';
@@ -40,6 +40,9 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
 
   // Sync state whenever modal opens or entry changes
   useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+    if (!active) return;
     if (entry) {
       setType(entry.type);
       setPageFrom(entry.pageFrom ? String(entry.pageFrom) : '');
@@ -77,6 +80,8 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
       setNote('');
     }
     setError(null);
+    });
+    return () => { active = false; };
   }, [entry, initialType, isOpen]);
 
   // Fast preset handler (e.g. +1 бет, +2 бет, +5 бет, +10 бет)

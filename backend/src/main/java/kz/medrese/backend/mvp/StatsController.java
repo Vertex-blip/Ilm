@@ -9,6 +9,6 @@ import org.springframework.web.bind.annotation.RestController;
 class StatsController {
     private final StatsService stats;
     StatsController(StatsService stats) { this.stats = stats; }
-    @GetMapping ApiDtos.Summary summary() { return stats.staffSummary(); }
+    @GetMapping StatsDtos.StaffSummary summary() { return stats.staffSummary(); }
     @GetMapping("/me") ApiDtos.OwnSummary own() { return stats.ownSummary(); }
 }

@@ -12,7 +12,11 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/students")
 class LearningController {
     private final LearningService learning;
-    LearningController(LearningService learning) { this.learning = learning; }
+    private final StudyPlanReadService studyPlans;
+    LearningController(LearningService learning, StudyPlanReadService studyPlans) { this.learning = learning; this.studyPlans = studyPlans; }
+
+    @GetMapping("/me/study-plans") List<StudyPlanReadService.Plan> ownStudyPlans() { return studyPlans.own(); }
+    @GetMapping("/{id}/study-plans") List<StudyPlanReadService.Plan> studyPlans(@PathVariable Long id) { return studyPlans.staff(id); }
 
     @GetMapping("/me/lessons") List<ApiDtos.LessonView> ownLessons() { return learning.ownLessons(); }
     @GetMapping("/{id}/lessons") List<ApiDtos.LessonView> lessons(@PathVariable Long id) {
@@ -22,8 +26,8 @@ class LearningController {
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @Valid @RequestBody ApiDtos.LessonInput input) { return learning.putLesson(id, date, input); }
     @GetMapping("/lessons") List<ApiDtos.LessonView> lessonsByDate(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return learning.lessonsByDate(date);
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return learning.lessonsByDate(date != null ? date : LocalDate.now(LearningService.SCHOOL_ZONE));
     }
 
     @GetMapping("/me/quran-progress") List<ApiDtos.ProgressView> ownProgress() {
