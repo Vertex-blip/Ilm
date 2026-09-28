@@ -258,6 +258,13 @@ class IlmAiService {
     }
 
     @Transactional
+    void deleteConversation(UUID id) {
+        User actor = requireTeacher();
+        AiConversation conversation = conversations.lockOwned(id, actor.id).orElseThrow(ApiFailure::missing);
+        conversations.delete(conversation);
+    }
+
+    @Transactional
     void cancelPending(UUID id) {
         User actor = requireTeacher();
         AiConversation conversation = conversations.lockOwned(id, actor.id).orElseThrow(ApiFailure::missing);

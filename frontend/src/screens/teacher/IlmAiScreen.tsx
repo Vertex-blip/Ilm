@@ -5,7 +5,7 @@ import { ApiError } from '../../api/client';
 import { isSessionOrAbortError } from '../../api/sessionManager';
 import { Header } from '../../components/common/Header';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
-import { IconCheck, IconCross, IconMessage, IconPaperPlane } from '../../components/common/Icons';
+import { IconCheck, IconCross, IconMessage, IconPaperPlane, IconTrash } from '../../components/common/Icons';
 import { useLanguage } from '../../context/useLanguage';
 import type { AiConversation, AiConversationSummary, AiPendingAction, StudentView } from '../../types/api';
 import '../../styles/ai-history.css';
@@ -16,6 +16,10 @@ const TEXT = {
   kk: { subtitle: 'Ұстаздарға арналған көмекші', history: 'Чаттар тарихы', openHistory: 'Чаттар тарихын ашу', closeHistory: 'Чаттар тарихын жабу', newChat: 'Жаңа чат', context: 'Шәкірт немесе топ', noContext: 'Контекстсіз', student: 'Шәкірт', group: 'Топ', emptyHistory: 'Әзірге чат жоқ', input: 'Хабарлама жазыңыз…', send: 'Жіберу', thinking: 'Жауап дайындалып жатыр…', retry: 'Қайталау', empty: 'ILM AI қалай көмектесе алады?', examples: ['Осы аптада тапсырмағандарды көрсет', 'Махамбеттің соңғы прогресін көрсет', 'Қайталау жоспарын құруға көмектес'], preview: 'Өзгерісті растау', hint: 'Бұл өзгеріс әлі сақталмады. Мәліметтерді тексеріңіз немесе түзетуіңізді жазыңыз.', confirm: 'Иә, растаймын', cancel: 'Бас тарту', error: 'Жауап алу мүмкін болмады. Қайталап көріңіз.', historyError: 'Чаттар тарихын жүктеу мүмкін болмады.', rate: 'Сұраныстар шегіне жетті. Біраздан соң қайталаңыз.', timeout: 'Жауап күту уақыты аяқталды. Қайталап көріңіз.', forbidden: 'Бұл деректерге қолжетімділік жоқ.', you: 'Сіз', expired: 'Растау мерзімі аяқталды. Жоспарды қайта сұраңыз.', config: 'Көмекші уақытша қолжетімсіз. Әкімшіге хабарласыңыз.' },
   ru: { subtitle: 'Помощник преподавателя', history: 'История чатов', openHistory: 'Открыть историю чатов', closeHistory: 'Закрыть историю чатов', newChat: 'Новый чат', context: 'Ученик или группа', noContext: 'Без контекста', student: 'Ученик', group: 'Группа', emptyHistory: 'Чатов пока нет', input: 'Напишите сообщение…', send: 'Отправить', thinking: 'Готовлю ответ…', retry: 'Повторить', empty: 'Чем поможет ILM AI?', examples: ['Покажи, кто не сдал задания на этой неделе', 'Покажи последний прогресс Махамбета', 'Помоги составить план повторения'], preview: 'Подтверждение изменения', hint: 'Изменение ещё не сохранено. Проверьте данные или напишите, что нужно исправить.', confirm: 'Да, подтверждаю', cancel: 'Отмена', error: 'Не удалось получить ответ. Попробуйте ещё раз.', historyError: 'Не удалось загрузить историю чатов.', rate: 'Достигнут лимит запросов. Повторите позже.', timeout: 'Время ожидания истекло. Попробуйте ещё раз.', forbidden: 'Нет доступа к этим данным.', you: 'Вы', expired: 'Срок подтверждения истёк. Запросите план ещё раз.', config: 'Помощник временно недоступен. Обратитесь к администратору.' },
 };
+const DELETE_TEXT = {
+  kk: { label: 'Чатты өшіру', confirm: 'Осы чатты және оның тарихын өшіресіз бе? Бұл әрекетті қайтару мүмкін емес.', error: 'Чатты өшіру мүмкін болмады. Қайталап көріңіз.' },
+  ru: { label: 'Удалить чат', confirm: 'Удалить этот чат и всю его историю? Это действие нельзя отменить.', error: 'Не удалось удалить чат. Попробуйте ещё раз.' },
+};
 
 function renderMessage(text: string): React.ReactNode {
   return text.split('\n').map((line, index) => <React.Fragment key={index}>{index ? <br /> : null}{line.replace(/^\s*[-*]\s+/, '• ').split(/(\*\*[^*]+\*\*)/g).map((part, i) => part.startsWith('**') && part.endsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong> : part)}</React.Fragment>);
@@ -24,6 +28,7 @@ function renderMessage(text: string): React.ReactNode {
 export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assignedGroups }) => {
   const { language } = useLanguage();
   const c = TEXT[language];
+  const deleteText = DELETE_TEXT[language];
   const [history, setHistory] = useState<AiConversationSummary[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -35,6 +40,7 @@ export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assigne
   const [initializing, setInitializing] = useState(true);
   const [error, setError] = useState('');
   const [failed, setFailed] = useState<AiChatPayload | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 900px)').matches);
   const sending = useRef(false);
   const mounted = useRef(false);
@@ -86,6 +92,34 @@ export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assigne
     finally { sending.current = false; if (mounted.current) setBusy(false); }
   };
 
+  const deleteChat = async (chat: AiConversationSummary) => {
+    if (sending.current || deletingId) return;
+    if (!window.confirm(`${deleteText.confirm}\n\n${chat.title || c.newChat}`)) return;
+    sending.current = true; setBusy(true); setDeletingId(chat.id); setError('');
+    try {
+      await aiApi.delete(chat.id);
+      if (!mounted.current) return;
+      const remaining = history.filter(item => item.id !== chat.id);
+      setHistory(remaining);
+      if (conversationId === chat.id) {
+        setConversationId(null); setMessages([]); setPending(null); setFailed(null); setDraft(''); setContext('none');
+        if (remaining[0]) {
+          try {
+            const next = await aiApi.get(remaining[0].id);
+            if (mounted.current) loadChat(next);
+          } catch (err) {
+            if (mounted.current && !isSessionOrAbortError(err)) showError(err);
+          }
+        }
+      }
+    } catch (err) {
+      if (mounted.current && !isSessionOrAbortError(err)) setError(deleteText.error);
+    } finally {
+      sending.current = false;
+      if (mounted.current) { setBusy(false); setDeletingId(null); }
+    }
+  };
+
   const send = async (text = draft, confirmationId?: string, retry?: AiChatPayload) => {
     if (!text.trim() || sending.current || initializing) return;
     sending.current = true; setBusy(true); setError('');
@@ -127,9 +161,12 @@ export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assigne
           <div className="ilm-ai-history-heading"><strong>{c.history}</strong><button className="ilm-ai-sidebar-close" type="button" aria-label={c.closeHistory} onClick={() => setSidebarOpen(false)}>×</button></div>
           <button className="ilm-ai-new-chat" type="button" disabled={busy || initializing} onClick={() => { void openChat(); setSidebarOpen(false); }}><span aria-hidden="true">＋</span>{c.newChat}</button>
           <nav className="ilm-ai-history" aria-label={c.history}>
-            {history.map(chat => <button key={chat.id} type="button" disabled={busy || initializing} aria-current={chat.id === conversationId ? 'page' : undefined} onClick={() => { void openChat(chat.id); setSidebarOpen(false); }}>
-              <span>{chat.title || c.newChat}</span><time dateTime={chat.updatedAt}>{new Date(chat.updatedAt).toLocaleDateString(language === 'kk' ? 'kk-KZ' : 'ru-RU')}</time>
-            </button>)}
+            {history.map(chat => <div className="ilm-ai-history-item" key={chat.id}>
+              <button className="ilm-ai-history-open" type="button" disabled={busy || initializing} aria-current={chat.id === conversationId ? 'page' : undefined} onClick={() => { void openChat(chat.id); setSidebarOpen(false); }}>
+                <span>{chat.title || c.newChat}</span><time dateTime={chat.updatedAt}>{new Date(chat.updatedAt).toLocaleDateString(language === 'kk' ? 'kk-KZ' : 'ru-RU')}</time>
+              </button>
+              <button className="ilm-ai-history-delete" type="button" disabled={busy || initializing || deletingId !== null} aria-label={`${deleteText.label}: ${chat.title || c.newChat}`} title={deleteText.label} onClick={() => void deleteChat(chat)}><IconTrash size={17} /></button>
+            </div>)}
             {!initializing && !history.length ? <p>{c.emptyHistory}</p> : null}
           </nav>
           <div className="ilm-ai-context-picker">
@@ -150,7 +187,7 @@ export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assigne
         <div className="ilm-ai-messages" aria-live="polite">
           {!messages.length && !initializing ? <div className="ilm-ai-empty"><div className="ilm-ai-mark"><IconMessage size={24} /></div><h2>{c.empty}</h2><div className="ilm-ai-examples">{c.examples.map(x => <button key={x} type="button" disabled={busy} onClick={() => void send(x)}>{x}</button>)}</div></div>
             : messages.map(m => <article key={m.id} className={`ilm-ai-message ${m.role === 'user' ? 'teacher' : 'assistant'}`}><div className="ilm-ai-message-label">{m.role === 'user' ? c.you : 'ILM AI'}</div><p>{renderMessage(m.content)}</p></article>)}
-          {busy || initializing ? <p className="ilm-ai-thinking">{c.thinking}</p> : null}<div ref={endRef} />
+          {(busy && !deletingId) || initializing ? <p className="ilm-ai-thinking">{c.thinking}</p> : null}<div ref={endRef} />
         </div>
         {pending ? <div className="ilm-ai-confirm card" role="region" aria-label={pending.title || c.preview}>
           <div><strong>{pending.title || c.preview}</strong><p>{renderMessage(pending.summary)}</p><p>{expired ? c.expired : c.hint}</p></div>

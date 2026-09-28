@@ -13,6 +13,7 @@ export const aiApi = {
   list: () => request<AiConversationSummary[]>('/api/ai/conversations'),
   create: () => request<AiConversationSummary>('/api/ai/conversations', { method: 'POST' }),
   get: (id: string) => request<AiConversation>(`/api/ai/conversations/${encodeURIComponent(id)}`),
+  delete: (id: string) => request<void>(`/api/ai/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   cancel: (id: string) => request<void>(`/api/ai/conversations/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
   chat: (payload: AiChatPayload) => request<AiChatResponse>('/api/ai/chat', {
     method: 'POST', body: JSON.stringify(payload),

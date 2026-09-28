@@ -35,6 +35,10 @@ class IlmAiController {
     @org.springframework.web.bind.annotation.GetMapping("/conversations/{id}")
     AiHistoryDtos.Detail get(@org.springframework.web.bind.annotation.PathVariable UUID id) { return ai.conversation(id); }
 
+    @org.springframework.web.bind.annotation.DeleteMapping("/conversations/{id}")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    void delete(@org.springframework.web.bind.annotation.PathVariable UUID id) { ai.deleteConversation(id); }
+
     @PostMapping("/conversations/{id}/cancel")
     @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     void cancel(@org.springframework.web.bind.annotation.PathVariable UUID id) { ai.cancelPending(id); }

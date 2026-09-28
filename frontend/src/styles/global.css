@@ -665,12 +665,14 @@ h1, h2, h3, h4 {
 .ilm-ai-history-heading { min-height: 34px; }
 .ilm-ai-history-heading strong { font-size: 14px; }
 .ilm-ai-history { display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 0; max-height: none; overflow-y: auto; margin: 12px -5px 12px; }
-.ilm-ai-history button { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 11px 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.ilm-ai-history button:hover { background: var(--color-surface-subtle); }
-.ilm-ai-history button span { font-size: 13px; }
-.ilm-ai-history button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.ilm-ai-history button time { font-size: 11px; }
-.ilm-ai-history button:disabled { cursor: wait; opacity: .6; }
+.ilm-ai-history-item { display: flex; align-items: stretch; gap: 2px; border: 1px solid transparent; border-radius: 9px; }
+.ilm-ai-history-item:hover { background: var(--color-surface-subtle); }
+.ilm-ai-history-open { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; text-align: left; padding: 10px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.ilm-ai-history-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; font-size: 13px; }
+.ilm-ai-history-open time { font-size: 11px; color: var(--color-text-muted); }
+.ilm-ai-history-delete { display: grid; flex: 0 0 38px; place-items: center; align-self: center; width: 38px; height: 38px; margin-right: 3px; border: 0; border-radius: 8px; background: transparent; color: var(--color-text-muted); cursor: pointer; }
+.ilm-ai-history-delete:hover:not(:disabled) { background: rgba(190, 40, 40, .1); color: #b42318; }
+.ilm-ai-history-open:disabled, .ilm-ai-history-delete:disabled { cursor: wait; opacity: .6; }
 .ilm-ai-history button[aria-current='page'] { color: var(--color-primary); background: #edf5f0; border-color: #c8ded0; }
 .ilm-ai-context-title { display: block; font-size: 12px; margin-bottom: 7px; }
 .ilm-ai-context .form-input { min-height: 42px; padding: 8px 10px; font-size: 13px; }
