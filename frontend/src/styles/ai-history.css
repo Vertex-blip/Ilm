@@ -1,17 +1,3 @@
-.ilm-ai-history-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.ilm-ai-history-heading .btn { min-height: 36px; padding: 7px 10px; font-size: 12px; }
-.ilm-ai-history { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto; margin-bottom: 16px; }
-.ilm-ai-history button { display: flex; flex-direction: column; text-align: left; gap: 4px; padding: 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.ilm-ai-history button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; font-size: 13px; }
-.ilm-ai-history button time { font-size: 11px; color: var(--color-text-muted); }
-.ilm-ai-history button[aria-current='page'] { background: #edf5f0; border-color: #c8ded0; }
-.ilm-ai-history button:focus-visible { outline: 2px solid #176344; outline-offset: 2px; }
-.ilm-ai-history button:disabled { cursor: wait; opacity: .6; }
-.ilm-ai-error { display: grid; gap: 8px; margin-bottom: 12px; }
+.ilm-ai-error { display: grid; gap: 8px; margin: 0 auto 12px; width: min(920px, calc(100% - 32px)); }
 .ilm-ai-error > .btn { justify-self: start; }
 .ilm-ai-confirm p { white-space: normal; overflow-wrap: anywhere; }
-@media (max-width: 767px) {
-  .ilm-ai-history { flex-direction: row; max-height: 90px; margin-bottom: 12px; }
-  .ilm-ai-history button { min-width: 145px; max-width: 200px; flex-shrink: 0; }
-  .ilm-ai-history-heading { margin-bottom: 6px; }
-}

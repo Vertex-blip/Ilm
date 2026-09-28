@@ -13,8 +13,8 @@ import '../../styles/ai-history.css';
 type GroupCode = 'GROUP_1' | 'GROUP_2';
 type Message = { id: string; role: 'user' | 'assistant'; content: string };
 const TEXT = {
-  kk: { subtitle: 'Ұстаздарға арналған көмекші', history: 'Диалогтар', newChat: 'Жаңа диалог', context: 'Шәкірт немесе топ', noContext: 'Диалогтағы контекст', student: 'Шәкірт', group: 'Топ', emptyHistory: 'Әзірге диалог жоқ', input: 'Сұрағыңызды жазыңыз…', send: 'Жіберу', thinking: 'Жауап дайындалып жатыр…', retry: 'Қайталау', empty: 'ILM AI қалай көмектесе алады?', examples: ['Осы аптада тапсырмағандарды көрсет', 'Махамбеттің соңғы прогресін көрсет', 'Қайталау жоспарын құруға көмектес'], preview: 'Өзгерісті растау', hint: 'Бұл өзгеріс әлі сақталмады. Мәліметтерді тексеріңіз немесе түзетуіңізді жазыңыз.', confirm: 'Иә, растаймын', cancel: 'Бас тарту', error: 'Жауап алу мүмкін болмады. Қайталап көріңіз.', historyError: 'Диалогтарды жүктеу мүмкін болмады.', rate: 'Сұраныстар шегіне жетті. Біраздан соң қайталаңыз.', timeout: 'Жауап күту уақыты аяқталды. Қайталап көріңіз.', forbidden: 'Бұл деректерге қолжетімділік жоқ.', you: 'Сіз', expired: 'Растау мерзімі аяқталды. Жоспарды қайта сұраңыз.', config: 'Көмекші уақытша қолжетімсіз. Әкімшіге хабарласыңыз.' },
-  ru: { subtitle: 'Помощник преподавателя', history: 'Диалоги', newChat: 'Новый диалог', context: 'Ученик или группа', noContext: 'Контекст диалога', student: 'Ученик', group: 'Группа', emptyHistory: 'Диалогов пока нет', input: 'Напишите свой вопрос…', send: 'Отправить', thinking: 'Готовлю ответ…', retry: 'Повторить', empty: 'Чем поможет ILM AI?', examples: ['Покажи, кто не сдал задания на этой неделе', 'Покажи последний прогресс Махамбета', 'Помоги составить план повторения'], preview: 'Подтверждение изменения', hint: 'Изменение ещё не сохранено. Проверьте данные или напишите, что нужно исправить.', confirm: 'Да, подтверждаю', cancel: 'Отмена', error: 'Не удалось получить ответ. Попробуйте ещё раз.', historyError: 'Не удалось загрузить диалоги.', rate: 'Достигнут лимит запросов. Повторите позже.', timeout: 'Время ожидания истекло. Попробуйте ещё раз.', forbidden: 'Нет доступа к этим данным.', you: 'Вы', expired: 'Срок подтверждения истёк. Запросите план ещё раз.', config: 'Помощник временно недоступен. Обратитесь к администратору.' },
+  kk: { subtitle: 'Ұстаздарға арналған көмекші', history: 'Чаттар тарихы', openHistory: 'Чаттар тарихын ашу', closeHistory: 'Чаттар тарихын жабу', newChat: 'Жаңа чат', context: 'Шәкірт немесе топ', noContext: 'Контекстсіз', student: 'Шәкірт', group: 'Топ', emptyHistory: 'Әзірге чат жоқ', input: 'Хабарлама жазыңыз…', send: 'Жіберу', thinking: 'Жауап дайындалып жатыр…', retry: 'Қайталау', empty: 'ILM AI қалай көмектесе алады?', examples: ['Осы аптада тапсырмағандарды көрсет', 'Махамбеттің соңғы прогресін көрсет', 'Қайталау жоспарын құруға көмектес'], preview: 'Өзгерісті растау', hint: 'Бұл өзгеріс әлі сақталмады. Мәліметтерді тексеріңіз немесе түзетуіңізді жазыңыз.', confirm: 'Иә, растаймын', cancel: 'Бас тарту', error: 'Жауап алу мүмкін болмады. Қайталап көріңіз.', historyError: 'Чаттар тарихын жүктеу мүмкін болмады.', rate: 'Сұраныстар шегіне жетті. Біраздан соң қайталаңыз.', timeout: 'Жауап күту уақыты аяқталды. Қайталап көріңіз.', forbidden: 'Бұл деректерге қолжетімділік жоқ.', you: 'Сіз', expired: 'Растау мерзімі аяқталды. Жоспарды қайта сұраңыз.', config: 'Көмекші уақытша қолжетімсіз. Әкімшіге хабарласыңыз.' },
+  ru: { subtitle: 'Помощник преподавателя', history: 'История чатов', openHistory: 'Открыть историю чатов', closeHistory: 'Закрыть историю чатов', newChat: 'Новый чат', context: 'Ученик или группа', noContext: 'Без контекста', student: 'Ученик', group: 'Группа', emptyHistory: 'Чатов пока нет', input: 'Напишите сообщение…', send: 'Отправить', thinking: 'Готовлю ответ…', retry: 'Повторить', empty: 'Чем поможет ILM AI?', examples: ['Покажи, кто не сдал задания на этой неделе', 'Покажи последний прогресс Махамбета', 'Помоги составить план повторения'], preview: 'Подтверждение изменения', hint: 'Изменение ещё не сохранено. Проверьте данные или напишите, что нужно исправить.', confirm: 'Да, подтверждаю', cancel: 'Отмена', error: 'Не удалось получить ответ. Попробуйте ещё раз.', historyError: 'Не удалось загрузить историю чатов.', rate: 'Достигнут лимит запросов. Повторите позже.', timeout: 'Время ожидания истекло. Попробуйте ещё раз.', forbidden: 'Нет доступа к этим данным.', you: 'Вы', expired: 'Срок подтверждения истёк. Запросите план ещё раз.', config: 'Помощник временно недоступен. Обратитесь к администратору.' },
 };
 
 function renderMessage(text: string): React.ReactNode {
@@ -35,6 +35,7 @@ export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assigne
   const [initializing, setInitializing] = useState(true);
   const [error, setError] = useState('');
   const [failed, setFailed] = useState<AiChatPayload | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 900px)').matches);
   const sending = useRef(false);
   const mounted = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -120,21 +121,32 @@ export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assigne
   return <div className="ilm-ai-screen">
     <Header title="ILM AI" subtitle={c.subtitle} />
     <div className="ilm-ai-layout screen-body">
-      <aside className="ilm-ai-context card" aria-label={c.history}>
-        <div className="ilm-ai-history-heading"><strong>{c.history}</strong><button className="btn btn-secondary" type="button" disabled={busy || initializing} onClick={() => void openChat()}>{c.newChat}</button></div>
-        <nav className="ilm-ai-history" aria-label={c.history}>
-          {history.map(chat => <button key={chat.id} type="button" disabled={busy || initializing} aria-current={chat.id === conversationId ? 'page' : undefined} onClick={() => void openChat(chat.id)}>
-            <span>{chat.title || c.newChat}</span><time dateTime={chat.updatedAt}>{new Date(chat.updatedAt).toLocaleDateString(language === 'kk' ? 'kk-KZ' : 'ru-RU')}</time>
-          </button>)}
-          {!initializing && !history.length ? <p>{c.emptyHistory}</p> : null}
-        </nav>
-        <label className="ilm-ai-context-title" htmlFor="ilm-ai-context">{c.context}</label>
-        <select id="ilm-ai-context" className="form-input" disabled={busy || initializing} value={context} onChange={e => setContext(e.target.value)}>
-          <option value="none">{c.noContext}</option><optgroup label={c.group}>{assignedGroups.map(g => <option key={g} value={`group:${g}`}>{c.group} {g.slice(-1)}</option>)}</optgroup>
-          <optgroup label={c.student}>{students.map(s => <option key={s.id} value={`student:${s.id}`}>{s.fullName}</option>)}</optgroup>
-        </select>
-      </aside>
+      {sidebarOpen ? <>
+        <button className="ilm-ai-sidebar-backdrop" type="button" aria-label={c.closeHistory} onClick={() => setSidebarOpen(false)} />
+        <aside className="ilm-ai-context" aria-label={c.history}>
+          <div className="ilm-ai-history-heading"><strong>{c.history}</strong><button className="ilm-ai-sidebar-close" type="button" aria-label={c.closeHistory} onClick={() => setSidebarOpen(false)}>×</button></div>
+          <button className="ilm-ai-new-chat" type="button" disabled={busy || initializing} onClick={() => { void openChat(); setSidebarOpen(false); }}><span aria-hidden="true">＋</span>{c.newChat}</button>
+          <nav className="ilm-ai-history" aria-label={c.history}>
+            {history.map(chat => <button key={chat.id} type="button" disabled={busy || initializing} aria-current={chat.id === conversationId ? 'page' : undefined} onClick={() => { void openChat(chat.id); setSidebarOpen(false); }}>
+              <span>{chat.title || c.newChat}</span><time dateTime={chat.updatedAt}>{new Date(chat.updatedAt).toLocaleDateString(language === 'kk' ? 'kk-KZ' : 'ru-RU')}</time>
+            </button>)}
+            {!initializing && !history.length ? <p>{c.emptyHistory}</p> : null}
+          </nav>
+          <div className="ilm-ai-context-picker">
+            <label className="ilm-ai-context-title" htmlFor="ilm-ai-context">{c.context}</label>
+            <select id="ilm-ai-context" className="form-input" disabled={busy || initializing} value={context} onChange={e => setContext(e.target.value)}>
+              <option value="none">{c.noContext}</option><optgroup label={c.group}>{assignedGroups.map(g => <option key={g} value={`group:${g}`}>{c.group} {g.slice(-1)}</option>)}</optgroup>
+              <optgroup label={c.student}>{students.map(s => <option key={s.id} value={`student:${s.id}`}>{s.fullName}</option>)}</optgroup>
+            </select>
+          </div>
+        </aside>
+      </> : null}
       <section className="ilm-ai-chat" aria-label="ILM AI" aria-busy={busy || initializing}>
+        <div className="ilm-ai-toolbar">
+          <button className="ilm-ai-history-toggle" type="button" aria-label={sidebarOpen ? c.closeHistory : c.openHistory} aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(value => !value)}><span aria-hidden="true">☰</span><span>{c.history}</span></button>
+          <div className="ilm-ai-toolbar-context">{context.startsWith('student:') ? students.find(s => `student:${s.id}` === context)?.fullName : context.startsWith('group:') ? `${c.group} ${context.slice(-1)}` : ''}</div>
+          <button className="ilm-ai-toolbar-new" type="button" disabled={busy || initializing} onClick={() => void openChat()}>{c.newChat}</button>
+        </div>
         <div className="ilm-ai-messages" aria-live="polite">
           {!messages.length && !initializing ? <div className="ilm-ai-empty"><div className="ilm-ai-mark"><IconMessage size={24} /></div><h2>{c.empty}</h2><div className="ilm-ai-examples">{c.examples.map(x => <button key={x} type="button" disabled={busy} onClick={() => void send(x)}>{x}</button>)}</div></div>
             : messages.map(m => <article key={m.id} className={`ilm-ai-message ${m.role === 'user' ? 'teacher' : 'assistant'}`}><div className="ilm-ai-message-label">{m.role === 'user' ? c.you : 'ILM AI'}</div><p>{renderMessage(m.content)}</p></article>)}
