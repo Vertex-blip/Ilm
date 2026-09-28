@@ -4,6 +4,7 @@ import { authApi } from '../api/auth';
 import { ApiError } from '../api/client';
 import { sessionManager, isSessionOrAbortError } from '../api/sessionManager';
 import { AuthContext } from './authContextValue';
+import { restoreSession } from './restoreSession';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserView | null>(null);
@@ -56,21 +57,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     let active = true;
-    const requestGen = sessionManager.getGeneration();
-    authApi.me().then((currentUser) => {
-      if (!active || !sessionManager.isCurrentGeneration(requestGen)) return;
-      sessionManager.syncUser(currentUser);
-      setUser(currentUser);
-    }).catch((err: unknown) => {
-      if (!active || !sessionManager.isCurrentGeneration(requestGen) || isSessionOrAbortError(err)) return;
-      if (err instanceof ApiError && err.status !== 401 && err.status !== 403) {
-        setError(err.message);
-        return;
-      }
-      sessionManager.syncUser(null);
-      setUser(null);
-    }).finally(() => {
-      if (active && sessionManager.isCurrentGeneration(requestGen)) setIsLoading(false);
+    void restoreSession().then((result) => {
+      if (!active || result.status === 'ignored') return;
+      if (result.status === 'authenticated') setUser(result.user);
+      if (result.status === 'anonymous') setUser(null);
+      if (result.status === 'error') setError(result.message);
+      setIsLoading(false);
     });
     return () => { active = false; };
   }, []);

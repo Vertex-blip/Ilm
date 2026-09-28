@@ -17,25 +17,39 @@ export class ApiError extends Error {
 
 // In-memory cached CSRF token
 let cachedCsrfToken: string | null = null;
-let csrfFetchingPromise: Promise<string> | null = null;
+let csrfFetchingPromise: { generation: number; promise: Promise<string> } | null = null;
+let csrfVersion = 0;
+const AUTH_TIMEOUT_MS = 35_000;
+const REQUEST_TIMEOUT_MS = 60_000;
+const AI_TIMEOUT_MS = 190_000;
+
+function requestTimeout(endpoint: string): AbortSignal {
+  const duration = endpoint.startsWith('/api/ai/') ? AI_TIMEOUT_MS
+    : endpoint.startsWith('/api/auth/') ? AUTH_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+  return AbortSignal.timeout(duration);
+}
 
 /**
  * Fetch fresh CSRF token from Spring Security endpoint
  */
 export async function getCsrfToken(forceFresh = false): Promise<string> {
+  if (forceFresh) invalidateCsrfToken();
+  const generation = sessionManager.getGeneration();
+  const version = csrfVersion;
   if (cachedCsrfToken && !forceFresh) {
     return cachedCsrfToken;
   }
 
-  if (csrfFetchingPromise && !forceFresh) {
-    return csrfFetchingPromise;
+  if (csrfFetchingPromise?.generation === generation) {
+    return csrfFetchingPromise.promise;
   }
 
-  csrfFetchingPromise = (async () => {
+  const promise = (async () => {
     try {
       const response = await fetch('/api/auth/csrf', {
         method: 'GET',
         credentials: 'include',
+        signal: mergeSignals(sessionManager.getAbortSignal(), requestTimeout('/api/auth/csrf')),
       });
 
       if (!response.ok) {
@@ -43,17 +57,23 @@ export async function getCsrfToken(forceFresh = false): Promise<string> {
       }
 
       const data = (await response.json()) as { token: string };
+      if (!sessionManager.isCurrentGeneration(generation) || version !== csrfVersion) {
+        throw new SessionExpiredError('CSRF token belongs to an old session');
+      }
       cachedCsrfToken = data.token;
       return data.token;
     } catch (err) {
-      console.error('Error obtaining CSRF token:', err);
+      if (!isSessionOrAbortError(err)) console.error('Error obtaining CSRF token:', err);
       throw err;
-    } finally {
-      csrfFetchingPromise = null;
     }
   })();
 
-  return csrfFetchingPromise;
+  csrfFetchingPromise = { generation, promise };
+  const clearPending = () => {
+    if (csrfFetchingPromise?.promise === promise) csrfFetchingPromise = null;
+  };
+  void promise.then(clearPending, clearPending);
+  return promise;
 }
 
 /**
@@ -61,6 +81,8 @@ export async function getCsrfToken(forceFresh = false): Promise<string> {
  */
 export function invalidateCsrfToken() {
   cachedCsrfToken = null;
+  csrfFetchingPromise = null;
+  csrfVersion += 1;
 }
 
 // Automatically clear CSRF token when session changes
@@ -102,21 +124,17 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
   };
 
   if (requiresCsrf) {
-    try {
-      const csrf = await getCsrfToken();
-      headers['X-CSRF-TOKEN'] = csrf;
-    } catch {
-      // Proceed; backend will reject if token is absent
-    }
+    const csrf = await getCsrfToken();
+    headers['X-CSRF-TOKEN'] = csrf;
   }
 
   if (options.body && typeof options.body === 'string' && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
 
-  let signal = options.signal;
+  let signal = mergeSignals(requestTimeout(endpoint), options.signal);
   if (!options.skipSessionAbort) {
-    signal = mergeSignals(sessionManager.getAbortSignal(), options.signal);
+    signal = mergeSignals(sessionManager.getAbortSignal(), signal);
   }
 
   try {

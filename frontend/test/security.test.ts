@@ -3,7 +3,8 @@ import assert from 'node:assert';
 import { sessionManager, isSessionOrAbortError } from '../src/api/sessionManager.ts';
 import { studentApi } from '../src/api/students.ts';
 import { authApi } from '../src/api/auth.ts';
-import { ApiError } from '../src/api/client.ts';
+import { ApiError, getCsrfToken } from '../src/api/client.ts';
+import { restoreSession } from '../src/context/restoreSession.ts';
 import type { UserView, StudentView } from '../src/types/api.ts';
 
 const userA: UserView = {
@@ -449,6 +450,53 @@ describe('Security Regressions: CWE-524, Safe Logout, Race Conditions', () => {
       // Local cleanup is executed
       sessionManager.onLogout();
       assert.strictEqual(sessionManager.getUserIdentity(), null);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('Scenario 8: old CSRF response cannot contaminate a fresh login after logout', async () => {
+    let resolveOld: (value: Response) => void;
+    const oldResponse = new Promise<Response>((resolve) => { resolveOld = resolve; });
+    let csrfCalls = 0;
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      if (!url.toString().includes('/api/auth/csrf')) throw new Error('Unexpected request');
+      csrfCalls++;
+      return csrfCalls === 1 ? oldResponse : new Response(JSON.stringify({ token: 'new-token' }), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      });
+    }) as typeof globalThis.fetch;
+
+    try {
+      const pendingOld = getCsrfToken();
+      sessionManager.onLogout();
+      assert.strictEqual(await getCsrfToken(), 'new-token');
+      resolveOld!(new Response(JSON.stringify({ token: 'old-token' }), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      }));
+      await assert.rejects(pendingOld, isSessionOrAbortError);
+      assert.strictEqual(await getCsrfToken(), 'new-token');
+      assert.strictEqual(csrfCalls, 2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('Scenario 9: authenticated refresh settles after identity generation changes', async () => {
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      if (url.toString().includes('/api/auth/me')) {
+        return new Response(JSON.stringify(userA), {
+          status: 200, headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error('Unexpected request');
+    }) as typeof globalThis.fetch;
+    try {
+      const initialGeneration = sessionManager.getGeneration();
+      const result = await restoreSession();
+      assert.deepStrictEqual(result, { status: 'authenticated', user: userA });
+      assert.ok(sessionManager.getGeneration() > initialGeneration);
+      assert.strictEqual(sessionManager.getUserIdentity(), '1:TEACHER:teacherA@example.com');
     } finally {
       globalThis.fetch = originalFetch;
     }
