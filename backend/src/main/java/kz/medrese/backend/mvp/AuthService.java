@@ -47,6 +47,7 @@ class AuthService {
         if (input.fullName().trim().length() < 2) throw ApiFailure.invalid("Invalid full name");
         User user = new User();
         user.email = email;
+        user.recoveryEmail = email;
         user.passwordHash = passwords.encode(input.password());
         user.fullName = input.fullName().trim();
         user.role = Role.STUDENT;

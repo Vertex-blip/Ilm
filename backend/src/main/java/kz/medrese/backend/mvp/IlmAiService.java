@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class IlmAiService {
-    private static final int MAX_TOOL_ROUNDS = 6;
+    private static final int MAX_TOOL_ROUNDS = 5;
     private static final String READY_MARKER = "[READY_TO_CONFIRM]";
     private static final String SYSTEM_PROMPT = """
             You are ILM AI, an expert internal assistant for teachers (ұстаздар) in the ILM Quran memorization medrese system.
@@ -145,6 +145,14 @@ class IlmAiService {
             storeMessage(conversation.id, "assistant", answer);
             conversations.save(conversation);
             return response(requestId, answer, conversation, false, false);
+        }
+        if (pending != null && "PENDING".equals(pending.status) && isProfileInsertionRequest(message)) {
+            storeMessage(conversation.id, "user", message);
+            String answer = conversation.language.equals("ru")
+                    ? "План готов к добавлению в профиль. Напишите «Да, подтверждаю», чтобы сохранить его."
+                    : "Жоспар профильге енгізуге дайын. Сақтау үшін «Иә, растаймын» деп жазыңыз.";
+            storeMessage(conversation.id, "assistant", answer);
+            return response(requestId, answer, conversation, true, false);
         }
         if (pending != null && "PENDING".equals(pending.status)) {
             // A changed request replaces the pending preview; its exact arguments remain the basis for edits.
@@ -287,11 +295,16 @@ class IlmAiService {
         String text = message.toLowerCase(Locale.ROOT);
         if (text.matches(".*(на русском|по-русски|отвечай по-русски|говори по-русски|орысша жауап бер).*")) conversation.language = "ru";
         else if (text.matches(".*(на казахском|по-казахски|қазақша жауап бер|қазақ тілінде).*")) conversation.language = "kk";
-        else if (messages.countByConversationId(conversation.id) == 0 && text.matches(".*[а-яё].*")) conversation.language = "ru";
+        else if (messages.countByConversationId(conversation.id) == 0
+                && !text.matches(".*[әғқңөұүһі].*") && text.matches(".*[а-яё].*")) conversation.language = "ru";
     }
     private static boolean isConfirmation(String text, String language) {
         String normalized = text.trim().toLowerCase(Locale.ROOT);
         return normalized.matches("(иә,? растаймын|иә|раста.*|да,? подтверждаю|подтверждаю|да)");
+    }
+    private static boolean isProfileInsertionRequest(String text) {
+        String normalized = text.trim().toLowerCase(Locale.ROOT);
+        return normalized.matches(".*(профиліне енгіз|профильге енгіз|профиліне сақта|внеси в профиль|сохрани в профиль).*" );
     }
     private static String successAnswer(String summary, String language) {
         return summary + (language.equals("ru") ? "\n\nГотово, изменение сохранено в ILM." : "\n\nДайын, өзгеріс ILM жүйесіне енгізілді.");

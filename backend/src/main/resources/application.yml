@@ -10,9 +10,9 @@ server:
         same-site: lax
         # Host-only cookie: the frontend and /api share the production origin.
         path: /
-        max-age: ${SESSION_TIMEOUT:14d}
+        max-age: ${SESSION_TIMEOUT:90d}
       # Spring Session persists the authentication in JDBC across container restarts.
-      timeout: ${SESSION_TIMEOUT:14d}
+      timeout: ${SESSION_TIMEOUT:90d}
   error:
     # Never expose stack traces or exception class names to clients
     include-stacktrace: never
@@ -66,4 +66,14 @@ ilm:
       api-key: ${GROQ_API_KEY:}
       base-url: ${GROQ_BASE_URL:https://api.groq.com/openai/v1}
       model: ${GROQ_MODEL:openai/gpt-oss-120b}
-      timeout-seconds: ${GROQ_TIMEOUT_SECONDS:30}
+      timeout-seconds: ${GROQ_TIMEOUT_SECONDS:20}
+
+recovery:
+  base-url: ${PUBLIC_BASE_URL:https://ilm-medrese.vercel.app}
+  email:
+    resend-key: ${RESEND_API_KEY:}
+    from: ${RECOVERY_EMAIL_FROM:}
+  sms:
+    twilio-account: ${TWILIO_ACCOUNT_SID:}
+    twilio-secret: ${TWILIO_AUTH_TOKEN:}
+    twilio-service: ${TWILIO_VERIFY_SERVICE_SID:}

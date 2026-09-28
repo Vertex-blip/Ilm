@@ -14,6 +14,7 @@ export interface Translations {
 
   // Auth
   login: string;
+  forgotPassword: string;
   register: string;
   emailOrUsername: string;
   password: string;
@@ -261,6 +262,7 @@ const translations: Record<Language, Translations> = {
 
     // Auth
     login: 'Кіру',
+    forgotPassword: 'Құпия сөзді ұмыттыңыз ба?',
     register: 'Тіркелу',
     emailOrUsername: 'Электронды пошта (логин)',
     password: 'Құпия сөз (кемінде 12 таңба)',
@@ -506,6 +508,7 @@ const translations: Record<Language, Translations> = {
 
     // Auth
     login: 'Войти',
+    forgotPassword: 'Забыли пароль?',
     register: 'Регистрация',
     emailOrUsername: 'Электронная почта (логин)',
     password: 'Пароль (не менее 12 символов)',

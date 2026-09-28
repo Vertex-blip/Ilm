@@ -37,6 +37,8 @@ final class ApiDtos {
                        @NotNull Set<String> groupCodes) { }
     record ChangePassword(@NotBlank String currentPassword,
                           @NotBlank @Size(min = 12, max = 128) String newPassword) { }
+    record RecoveryContact(@Email @Size(max = 255) String email,
+                           @Pattern(regexp = "\\+[1-9][0-9]{7,14}") String phone) { }
     record StatusChange(@NotNull AccountStatus status) { }
     record RoleChange(@NotNull Role role) { }
     record LessonInput(@NotNull LessonStatus status, @Size(max = 2000) String teacherNote) { }

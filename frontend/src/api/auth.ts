@@ -69,4 +69,19 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
+  startRecovery: (identifier: string, channel: 'EMAIL' | 'SMS'): Promise<void> =>
+    request<void>('/api/auth/recovery/start', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, channel }),
+    }),
+  completeEmailRecovery: (token: string, newPassword: string): Promise<void> =>
+    request<void>('/api/auth/recovery/email/complete', {
+      method: 'POST',
+      body: JSON.stringify({ token, newPassword }),
+    }),
+  completeSmsRecovery: (identifier: string, code: string, newPassword: string): Promise<void> =>
+    request<void>('/api/auth/recovery/sms/complete', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, code, newPassword }),
+    }),
 };

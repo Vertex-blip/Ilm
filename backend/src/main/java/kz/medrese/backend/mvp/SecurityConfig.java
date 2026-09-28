@@ -65,7 +65,9 @@ class SecurityConfig {
                     .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/api/health", "/api/auth/csrf").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
+                        "/api/auth/recovery/start", "/api/auth/recovery/email/complete",
+                        "/api/auth/recovery/sms/complete").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/auth/change-password").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/teacher/groups").hasRole("TEACHER")
@@ -87,8 +89,9 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/admin/teachers").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/admin/teachers/*").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/admin/users", "/api/admin/users/*",
-                        "/api/admin/teachers/*/groups").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/api/admin/teachers/*/groups").hasRole("ADMIN")
+                        "/api/admin/teachers/*/groups", "/api/admin/teachers/*/recovery-contact").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/admin/teachers/*/groups",
+                        "/api/admin/teachers/*/recovery-contact").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/api/admin/users/*/status",
                         "/api/admin/users/*/role").hasRole("ADMIN")
                 .anyRequest().denyAll())
@@ -100,7 +103,8 @@ class SecurityConfig {
                         boolean authenticated = current != null && current.isAuthenticated()
                                 && !(current instanceof AnonymousAuthenticationToken);
                         boolean publicAuth = request.getRequestURI().equals("/api/auth/login")
-                                || request.getRequestURI().equals("/api/auth/register");
+                                || request.getRequestURI().equals("/api/auth/register")
+                                || request.getRequestURI().startsWith("/api/auth/recovery/");
                         if (!authenticated && !publicAuth) {
                             error(response, 401, "Unauthorized", "Session expired", "SESSION_EXPIRED");
                         } else if (exception instanceof CsrfException) {

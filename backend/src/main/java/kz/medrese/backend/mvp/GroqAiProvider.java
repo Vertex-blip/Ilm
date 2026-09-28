@@ -31,7 +31,7 @@ public class GroqAiProvider implements AiProvider {
                    @Value("${ilm.ai.groq.api-key:}") String apiKey,
                    @Value("${ilm.ai.groq.base-url:https://api.groq.com/openai/v1}") String baseUrl,
                    @Value("${ilm.ai.groq.model:openai/gpt-oss-120b}") String model,
-                   @Value("${ilm.ai.groq.timeout-seconds:30}") int timeoutSeconds) {
+                   @Value("${ilm.ai.groq.timeout-seconds:20}") int timeoutSeconds) {
         this.json = json;
         this.apiKey = apiKey != null ? apiKey.trim() : "";
         this.model = model != null && !model.isBlank() ? model.trim() : "openai/gpt-oss-120b";
@@ -76,27 +76,26 @@ public class GroqAiProvider implements AiProvider {
             throw af;
         } catch (RestClientResponseException ex) {
             int statusCode = ex.getStatusCode().value();
-            String responseBody = ex.getResponseBodyAsString();
             if (statusCode == 401 || statusCode == 403) {
-                log.error("Groq authorization failed with HTTP {}: {}", statusCode, safeErrorSummary(responseBody));
+                log.error("Groq authorization failed with HTTP {}", statusCode);
                 throw new ApiFailure(HttpStatus.BAD_GATEWAY, "ILM AI credentials or provider permissions need attention", "AI_AUTHENTICATION_ERROR");
             } else if (statusCode == 429) {
-                log.warn("Groq rate limit reached: {}", safeErrorSummary(responseBody));
+                log.warn("Groq rate limit reached");
                 throw new ApiFailure(HttpStatus.TOO_MANY_REQUESTS, "ILM AI rate limit reached. Please try again shortly.", "AI_RATE_LIMITED");
             } else if (statusCode == 400) {
-                log.error("Groq rejected the request with HTTP 400: {}", safeErrorSummary(responseBody));
+                log.error("Groq rejected the request with HTTP 400");
                 throw new ApiFailure(HttpStatus.BAD_GATEWAY, "ILM AI request was rejected by the provider", "AI_INVALID_REQUEST");
             } else if (statusCode == 404) {
-                log.error("Groq model/request error for model '{}': {}", model, safeErrorSummary(responseBody));
+                log.error("Groq model/request error for model '{}'", model);
                 throw new ApiFailure(HttpStatus.BAD_GATEWAY, "ILM AI model configuration needs attention", "AI_CONFIGURATION_ERROR");
             } else if (statusCode >= 500) {
-                log.warn("Groq provider returned HTTP {}: {}", statusCode, safeErrorSummary(responseBody));
+                log.warn("Groq provider returned HTTP {}", statusCode);
                 HttpStatus mapped = statusCode == 503 ? HttpStatus.SERVICE_UNAVAILABLE
                         : statusCode == 504 ? HttpStatus.GATEWAY_TIMEOUT : HttpStatus.BAD_GATEWAY;
                 String code = statusCode == 503 ? "AI_PROVIDER_UNAVAILABLE" : "AI_PROVIDER_ERROR";
                 throw new ApiFailure(mapped, "ILM AI provider is temporarily unavailable", code);
             } else {
-                log.warn("Groq provider returned HTTP {}: {}", statusCode, safeErrorSummary(responseBody));
+                log.warn("Groq provider returned HTTP {}", statusCode);
                 throw new ApiFailure(HttpStatus.BAD_GATEWAY, "ILM AI provider error", "AI_PROVIDER_ERROR");
             }
         } catch (ResourceAccessException ex) {
@@ -114,20 +113,6 @@ public class GroqAiProvider implements AiProvider {
     @Override
     public String model() {
         return model;
-    }
-
-    private String safeErrorSummary(String responseBody) {
-        if (responseBody == null || responseBody.isBlank()) return "empty response";
-        try {
-            JsonNode root = json.readTree(responseBody);
-            JsonNode err = root.path("error").path("message");
-            if (!err.isMissingNode() && !err.asText().isBlank()) {
-                String msg = err.asText();
-                return msg.length() > 200 ? msg.substring(0, 200) + "..." : msg;
-            }
-        } catch (Exception ignored) {
-        }
-        return responseBody.length() > 200 ? responseBody.substring(0, 200) + "..." : responseBody;
     }
 
     private static boolean hasTimeout(Throwable error) {

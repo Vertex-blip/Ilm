@@ -19,6 +19,13 @@ class AdminController {
     @GetMapping("/teachers/{id}/groups") Map<String, Set<String>> teacherGroups(@PathVariable Long id) {
         return Map.of("groupCodes", admin.teacherGroups(id));
     }
+    @GetMapping("/teachers/{id}/recovery-contact")
+    ApiDtos.RecoveryContact recoveryContact(@PathVariable Long id) { return admin.recoveryContact(id); }
+
+    @PutMapping("/teachers/{id}/recovery-contact")
+    ApiDtos.RecoveryContact setRecoveryContact(@PathVariable Long id, @Valid @RequestBody ApiDtos.RecoveryContact input) {
+        return admin.setRecoveryContact(id, input);
+    }
 
     @PostMapping("/teachers")
     ResponseEntity<ApiDtos.UserView> createTeacher(@Valid @RequestBody ApiDtos.TeacherCreate input) {

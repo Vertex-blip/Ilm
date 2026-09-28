@@ -21,7 +21,7 @@ let csrfFetchingPromise: { generation: number; promise: Promise<string> } | null
 let csrfVersion = 0;
 const AUTH_TIMEOUT_MS = 35_000;
 const REQUEST_TIMEOUT_MS = 60_000;
-const AI_TIMEOUT_MS = 190_000;
+const AI_TIMEOUT_MS = 110_000;
 
 function requestTimeout(endpoint: string): AbortSignal {
   const duration = endpoint.startsWith('/api/ai/') ? AI_TIMEOUT_MS
@@ -64,6 +64,9 @@ export async function getCsrfToken(forceFresh = false): Promise<string> {
       return data.token;
     } catch (err) {
       if (!isSessionOrAbortError(err)) console.error('Error obtaining CSRF token:', err);
+      if (err instanceof Error && err.name === 'TimeoutError') {
+        throw new ApiError(0, 'Сервер ұзақ жауап берді. Қайта байқап көріңіз.', 'Байланыс қатесі');
+      }
       throw err;
     }
   })();
@@ -182,7 +185,8 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
         return request<T>(endpoint, { ...options, isRetry: true });
       }
 
-      const publicAuth = endpoint === '/api/auth/login' || endpoint === '/api/auth/register';
+      const publicAuth = endpoint === '/api/auth/login' || endpoint === '/api/auth/register'
+        || endpoint.startsWith('/api/auth/recovery/');
       if (response.status === 401 && !publicAuth && sessionManager.getUserIdentity()) {
         sessionManager.expireSession();
         if (endpoint !== '/api/auth/logout' && !options.skipGenerationCheck) {

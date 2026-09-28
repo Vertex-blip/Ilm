@@ -15,6 +15,7 @@ import { RegisterScreen } from './screens/auth/RegisterScreen';
 import { PendingScreen } from './screens/auth/PendingScreen';
 import { BlockedScreen } from './screens/auth/BlockedScreen';
 import { ChangePasswordScreen } from './screens/auth/ChangePasswordScreen';
+import { RecoveryScreen } from './screens/auth/RecoveryScreen';
 import { TeachersScreen } from './screens/admin/TeachersScreen';
 import { request } from './api/client';
 
@@ -46,7 +47,8 @@ const MainContent: React.FC = () => {
   const { t } = useLanguage();
 
   // Auth flow state
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'recovery'>(() =>
+    /^#reset=[A-Za-z0-9_-]{43}$/.test(window.location.hash) ? 'recovery' : 'login');
 
   // Teacher navigation state
   const [teacherTab, setTeacherTab] = useState<ActiveTab>('home');
@@ -80,6 +82,12 @@ const MainContent: React.FC = () => {
     }
   }, [teacherSubScreen]);
 
+  if (authMode === 'recovery') {
+    return <div className="app-container" style={{ maxWidth: '460px' }}>
+      <RecoveryScreen onBack={() => window.location.assign('/')} />
+    </div>;
+  }
+
   if (isLoading) {
     return (
       <div className="app-container" style={{ justifyContent: 'center', alignItems: 'center' }}>
@@ -93,7 +101,8 @@ const MainContent: React.FC = () => {
     return (
       <div className="app-container" style={{ maxWidth: '460px' }}>
         {authMode === 'login' ? (
-          <LoginScreen onSwitchToRegister={() => setAuthMode('register')} />
+          <LoginScreen onSwitchToRegister={() => setAuthMode('register')}
+            onForgotPassword={() => setAuthMode('recovery')} />
         ) : (
           <RegisterScreen onSwitchToLogin={() => setAuthMode('login')} />
         )}

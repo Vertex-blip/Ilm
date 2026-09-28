@@ -7,9 +7,10 @@ import { IconPaperPlane } from '../../components/common/Icons';
 
 interface LoginScreenProps {
   onSwitchToRegister: () => void;
+  onForgotPassword: () => void;
 }
 
-export const LoginScreen: React.FC<LoginScreenProps> = ({ onSwitchToRegister }) => {
+export const LoginScreen: React.FC<LoginScreenProps> = ({ onSwitchToRegister, onForgotPassword }) => {
   const { login, error, clearError } = useAuth();
   const { t } = useLanguage();
 
@@ -93,6 +94,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onSwitchToRegister }) 
               aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}
               style={{ position: 'absolute', right: 8, top: 0, bottom: 0, border: 0, background: 'transparent', cursor: 'pointer' }}>👁</button></div>
           </div>
+
+          <button type="button" onClick={onForgotPassword}
+            style={{ display: 'block', marginLeft: 'auto', border: 0, background: 'transparent', color: 'var(--color-primary)', cursor: 'pointer', padding: '8px 0' }}>
+            {t.forgotPassword}
+          </button>
 
           {/* Action Buttons */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '20px' }}>

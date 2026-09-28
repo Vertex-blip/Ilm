@@ -22,5 +22,12 @@ CREATE TABLE IF NOT EXISTS medrese.SPRING_SESSION_ATTRIBUTES (
         REFERENCES medrese.SPRING_SESSION(PRIMARY_ID) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS medrese.auth_rate_limits (
+    key_hash VARCHAR(64) PRIMARY KEY,
+    hit_count INTEGER NOT NULL,
+    expires_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS auth_rate_limits_expiry_idx ON medrese.auth_rate_limits (expires_at);
+
 MERGE INTO medrese.student_groups (id, code) KEY(code) VALUES (1, 'GROUP_1');
 MERGE INTO medrese.student_groups (id, code) KEY(code) VALUES (2, 'GROUP_2');

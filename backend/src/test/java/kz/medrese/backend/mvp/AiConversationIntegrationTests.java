@@ -122,6 +122,46 @@ class AiConversationIntegrationTests {
         assertThat(plans.count()).isEqualTo(1);
     }
 
+    @Test void requestedFiveTurnPlanKeepsRestDaysAndCreatesExactlyOneProfilePlan() {
+        AiHistoryDtos.Conversation chat = ai.createConversation();
+        String initial = "{\"studentId\":" + student.id + ",\"type\":\"REVISION\","
+                + "\"lastJuz\":6,\"startDate\":\"2026-09-28\",\"durationMonths\":2,\"assignTasks\":false}";
+        when(provider.complete(anyList(), anyList()))
+                .thenReturn(toolCall("get_student_context", "{\"studentId\":" + student.id + "}"))
+                .thenReturn(Map.of("role", "assistant", "content", "Махамбеттің соңғы прогресі көрсетілді."))
+                .thenReturn(toolCall("create_study_plan", initial))
+                .thenReturn(toolCall("create_study_plan", "{\"restDays\":[\"SATURDAY\",\"SUNDAY\"]}"));
+
+        ai.chat(new ApiDtos.AiChatRequest("Махамбеттің соңғы прогресін көрсет", false,
+                null, null, chat.id(), null));
+        ApiDtos.AiChatResponse firstPreview = ai.chat(new ApiDtos.AiChatRequest(
+                "Оған соңғы 6 парасына 2 айға жоспар құр", false, null, null, chat.id(), null));
+        assertThat(firstPreview.readyToConfirm()).isTrue();
+        ApiDtos.AiChatResponse adjusted = ai.chat(new ApiDtos.AiChatRequest(
+                "Сенбі жексенбі демалыс", false, null, null, chat.id(), null));
+        assertThat(adjusted.answer()).contains("сенбі", "жексенбі");
+        assertThat(plans.count()).isZero();
+
+        ApiDtos.AiChatResponse insertion = ai.chat(new ApiDtos.AiChatRequest(
+                "Профиліне енгіз", false, null, null, chat.id(), null));
+        assertThat(insertion.answer()).contains("Иә, растаймын");
+        assertThat(insertion.pendingAction().id()).isEqualTo(adjusted.pendingAction().id());
+        verify(provider, times(4)).complete(anyList(), anyList());
+
+        ApiDtos.AiChatResponse saved = ai.chat(new ApiDtos.AiChatRequest(
+                "Иә, растаймын", false, null, null, chat.id(), insertion.pendingAction().id()));
+        assertThat(saved.answer()).contains("енгізілді");
+        assertThat(plans.count()).isEqualTo(1);
+        var plan = plans.findAll().get(0);
+        assertThat(plan.studentId).isEqualTo(student.id);
+        assertThat(planItems.findByPlanIdOrderByDueDateAscIdAsc(plan.id)).allSatisfy(item ->
+                assertThat(item.dueDate.getDayOfWeek()).isNotIn(
+                        java.time.DayOfWeek.SATURDAY, java.time.DayOfWeek.SUNDAY));
+        assertThat(ai.chat(new ApiDtos.AiChatRequest("Иә, растаймын", false,
+                null, null, chat.id(), insertion.pendingAction().id())).replayed()).isTrue();
+        assertThat(plans.count()).isEqualTo(1);
+    }
+
     private User create(String email, Role role, Long groupId) {
         User value = new User(); value.email = email; value.fullName = role == Role.STUDENT ? "Махамбет Қонайұлы" : email;
         value.passwordHash = passwords.encode("ValidPassword123"); value.role = role; value.status = AccountStatus.ACTIVE;

@@ -28,8 +28,19 @@ class User extends TimedEntity {
     @Column(name = "password_hash", nullable = false) String passwordHash;
     @Column(name = "full_name", nullable = false) String fullName;
     @Column(name = "must_change_password", nullable = false) boolean mustChangePassword;
+    @Column(name = "recovery_email") String recoveryEmail;
+    @Column(name = "recovery_phone") String recoveryPhone;
     @Enumerated(EnumType.STRING) @Column(nullable = false) Role role;
     @Enumerated(EnumType.STRING) @Column(nullable = false) AccountStatus status;
+}
+
+@Entity @Table(name = "password_reset_tokens", schema = "medrese")
+class PasswordResetToken {
+    @Id @Column(name = "token_hash", length = 64) String tokenHash;
+    @Column(name = "user_id", nullable = false) Long userId;
+    @Column(name = "expires_at", nullable = false) Instant expiresAt;
+    @Column(name = "consumed_at") Instant consumedAt;
+    @Column(name = "created_at", nullable = false) Instant createdAt;
 }
 
 @Entity @Table(name = "student_groups", schema = "medrese")

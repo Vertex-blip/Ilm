@@ -59,6 +59,34 @@ class AdminService {
         return actor;
     }
 
+    @Transactional(readOnly = true)
+    ApiDtos.RecoveryContact recoveryContact(Long teacherId) {
+        admin();
+        User teacher = users.findById(teacherId).orElseThrow(ApiFailure::missing);
+        if (teacher.role != Role.TEACHER) throw ApiFailure.invalid("User is not a teacher");
+        return new ApiDtos.RecoveryContact(teacher.recoveryEmail, teacher.recoveryPhone);
+    }
+
+    @Transactional
+    ApiDtos.RecoveryContact setRecoveryContact(Long teacherId, ApiDtos.RecoveryContact input) {
+        User actor = admin();
+        User teacher = users.findById(teacherId).orElseThrow(ApiFailure::missing);
+        if (teacher.role != Role.TEACHER) throw ApiFailure.invalid("User is not a teacher");
+        String email = input.email() == null || input.email().isBlank() ? null : AuthService.normalizeEmail(input.email());
+        String phone = input.phone() == null || input.phone().isBlank() ? null : input.phone().trim();
+        if (email != null && !email.equals(teacher.recoveryEmail) && users.existsByRecoveryEmail(email))
+            throw ApiFailure.conflict("Recovery email is already assigned");
+        if (email != null && !email.equals(teacher.email) && users.existsByEmail(email))
+            throw ApiFailure.conflict("Recovery email is already a login");
+        if (phone != null && !phone.equals(teacher.recoveryPhone) && users.existsByRecoveryPhone(phone))
+            throw ApiFailure.conflict("Recovery phone is already assigned");
+        teacher.recoveryEmail = email;
+        teacher.recoveryPhone = phone;
+        users.save(teacher);
+        audit.record(actor.id, "RECOVERY_CONTACT_UPDATED", "USER", teacher.id);
+        return new ApiDtos.RecoveryContact(email, phone);
+    }
+
     @Transactional
     ApiDtos.UserView createTeacher(ApiDtos.TeacherCreate input) {
         User actor = admin();

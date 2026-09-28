@@ -121,6 +121,15 @@ class MvpIntegrationTests {
                 .andExpect(jsonPath("$.status").value("UP"));
     }
 
+    @Test void recoveryEndpointsRequireCsrfAndFailClosedWithoutConfiguredDelivery() throws Exception {
+        String body = "{\"identifier\":\"teacher@example.com\",\"channel\":\"EMAIL\"}";
+        mvc.perform(post("/api/auth/recovery/start").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        mvc.perform(post("/api/auth/recovery/start").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("RECOVERY_UNAVAILABLE"));
+    }
+
     @Test void unknownAndProtectedPathsAreDeniedWithoutInternals() throws Exception {
         String body = mvc.perform(get("/api/students")).andExpect(status().isUnauthorized())
                 .andReturn().getResponse().getContentAsString();
@@ -196,7 +205,7 @@ class MvpIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(cookie().secure("SESSION", true))
                 .andExpect(cookie().httpOnly("SESSION", true))
-                .andExpect(cookie().maxAge("SESSION", 14 * 24 * 60 * 60))
+                .andExpect(cookie().maxAge("SESSION", 90 * 24 * 60 * 60))
                 .andExpect(cookie().path("SESSION", "/"))
                 .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("SameSite=Lax")));
     }
@@ -494,7 +503,7 @@ class MvpIntegrationTests {
         Cookie session = loginTeacher();
         String sessionId = new String(Base64.getDecoder().decode(session.getValue()), StandardCharsets.UTF_8);
         assertThat(jdbc.queryForObject("SELECT MAX_INACTIVE_INTERVAL FROM medrese.SPRING_SESSION WHERE SESSION_ID = ?",
-                Integer.class, sessionId)).isEqualTo(14 * 24 * 60 * 60);
+                Integer.class, sessionId)).isEqualTo(90 * 24 * 60 * 60);
         // Expiry is a server-side decision, even if a client still possesses its old cookie/token.
         jdbc.update("UPDATE medrese.SPRING_SESSION SET LAST_ACCESS_TIME = 1, EXPIRY_TIME = 1 WHERE SESSION_ID = ?", sessionId);
         mvc.perform(post("/api/teacher/profile/avatar").cookie(session).header("X-CSRF-TOKEN", "stale"))
@@ -513,7 +522,7 @@ class MvpIntegrationTests {
                 .andExpect(status().isOk()).andReturn().getResponse().getCookie("SESSION");
         assertThat(loggedIn).isNotNull();
         assertThat(loggedIn.getValue()).isNotEqualTo(anonymousSession.getValue());
-        assertThat(loggedIn.getMaxAge()).isEqualTo(14 * 24 * 60 * 60);
+        assertThat(loggedIn.getMaxAge()).isEqualTo(90 * 24 * 60 * 60);
         mvc.perform(get("/api/auth/me").cookie(anonymousSession)).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/auth/me").cookie(loggedIn)).andExpect(status().isOk());
         mvc.perform(post("/api/auth/logout").cookie(loggedIn).header("X-CSRF-TOKEN", oldToken))

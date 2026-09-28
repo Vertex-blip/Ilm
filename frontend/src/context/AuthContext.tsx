@@ -8,7 +8,9 @@ import { restoreSession } from './restoreSession';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserView | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(() => {
+    try { return localStorage.getItem('ilm-session-hint') === '1'; } catch { return false; }
+  });
   const [error, setError] = useState<string | null>(null);
 
   const refreshUser = useCallback(async () => {
@@ -53,14 +55,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
     setError(null);
     setIsLoading(false);
+    try { localStorage.removeItem('ilm-session-hint'); } catch { /* storage unavailable */ }
   }), []);
 
   useEffect(() => {
     let active = true;
     void restoreSession().then((result) => {
       if (!active || result.status === 'ignored') return;
-      if (result.status === 'authenticated') setUser(result.user);
-      if (result.status === 'anonymous') setUser(null);
+      if (result.status === 'authenticated') {
+        setUser(result.user);
+        try { localStorage.setItem('ilm-session-hint', '1'); } catch { /* storage unavailable */ }
+      }
+      if (result.status === 'anonymous') {
+        setUser(null);
+        try { localStorage.removeItem('ilm-session-hint'); } catch { /* storage unavailable */ }
+      }
       if (result.status === 'error') setError(result.message);
       setIsLoading(false);
     });
@@ -73,6 +82,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const loggedInUser = await authApi.login(payload);
       sessionManager.onLogin(loggedInUser);
       setUser(loggedInUser);
+      try { localStorage.setItem('ilm-session-hint', '1'); } catch { /* storage unavailable */ }
       return loggedInUser;
     } catch (err) {
       if (err instanceof ApiError) {
@@ -91,6 +101,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Backend automatically sets new registrations to status PENDING
       sessionManager.onLogin(newUser);
       setUser(newUser);
+      try { localStorage.setItem('ilm-session-hint', '1'); } catch { /* storage unavailable */ }
       return newUser;
     } catch (err) {
       if (err instanceof ApiError) {
@@ -112,6 +123,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       sessionManager.onLogout();
       setUser(null);
       setError(null);
+      try { localStorage.removeItem('ilm-session-hint'); } catch { /* storage unavailable */ }
     } catch (err) {
       // 3. If logout is not confirmed, DO NOT pretend logout succeeded
       console.error('Logout error:', err);

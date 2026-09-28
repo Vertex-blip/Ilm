@@ -12,6 +12,23 @@ Runtime configuration (backend secrets/environment only):
 - `GROQ_MODEL` — optional, defaults to `openai/gpt-oss-120b` (custom tool calling enabled).
 - `GROQ_BASE_URL` and `GROQ_TIMEOUT_SECONDS` — optional provider settings.
 
+## Account recovery and session security
+
+The login screen offers e-mail links and SMS codes. The backend requires CSRF for both public recovery endpoints and returns a generic accepted response for unknown accounts. E-mail links contain a random, single-use token valid for 15 minutes; only its SHA-256 digest is stored. SMS uses Twilio Verify. A successful reset changes the BCrypt password and revokes every persisted session for that account. Login and recovery limits are shared through the private PostgreSQL schema, so container restarts do not reset them. The session cookie is Secure, HttpOnly and SameSite=Lax; the default session lifetime is 90 days, configurable with `SESSION_TIMEOUT`. Logout revokes the current server session.
+
+Configure these backend-only environment variables in the deployment platform before enabling delivery:
+
+| Variable | Purpose |
+| --- | --- |
+| `RESEND_API_KEY` | Resend API key for recovery e-mails |
+| `RECOVERY_EMAIL_FROM` | Sender on a verified e-mail domain |
+| `TWILIO_ACCOUNT_SID` | Twilio account identifier |
+| `TWILIO_AUTH_TOKEN` | Twilio server-side credential |
+| `TWILIO_VERIFY_SERVICE_SID` | Twilio Verify service identifier |
+| `PUBLIC_BASE_URL` | Public HTTPS origin used in e-mail links |
+
+If a delivery channel is not configured, that channel returns `503 RECOVERY_UNAVAILABLE` to everyone. The administrator can assign each teacher's trusted recovery e-mail and E.164 phone number in the teacher editor. Do not enter a contact until the medrese has confirmed it belongs to that teacher. Existing e-mail logins are copied to the recovery e-mail field by additive Flyway migration V10; username-only teacher accounts need a separate contact. Keep all provider credentials outside Git and the frontend.
+
 A production-oriented application for managing Medrese (Islamic school) workflows —
 designed to be simple, secure, and usable by teachers and students.
 
@@ -22,11 +39,10 @@ designed to be simple, secure, and usable by teachers and students.
 ```
 Medrese.app/
 ├── backend/          Spring Boot REST API
+├── frontend/         React portal
 ├── PROJECT_RULES.md  Permanent architectural and security rules
 └── README.md         This file
 ```
-
-Frontend will be added in a later phase.
 
 ---
 

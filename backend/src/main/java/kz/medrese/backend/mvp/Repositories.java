@@ -6,15 +6,28 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.repository.query.Param;
 
 interface UserRepository extends JpaRepository<User, Long> {
     List<User> findAllByOrderByIdAsc();
     Optional<User> findByEmail(String email);
+    Optional<User> findByRecoveryEmail(String recoveryEmail);
+    Optional<User> findByRecoveryPhone(String recoveryPhone);
+    boolean existsByRecoveryEmail(String recoveryEmail);
+    boolean existsByRecoveryPhone(String recoveryPhone);
     boolean existsByEmail(String email);
     long countByRole(Role role);
     long countByRoleAndStatus(Role role, AccountStatus status);
     List<User> findByRoleOrderByIdAsc(Role role);
+}
+
+interface PasswordResetTokenRepository extends JpaRepository<PasswordResetToken, String> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from PasswordResetToken t where t.tokenHash = :hash")
+    Optional<PasswordResetToken> lockByHash(@Param("hash") String hash);
+    void deleteByUserId(Long userId);
 }
 
 interface GroupRepository extends JpaRepository<StudentGroup, Long> {
