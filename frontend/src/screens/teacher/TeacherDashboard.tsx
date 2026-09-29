@@ -5,6 +5,7 @@ import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { statsApi } from '../../api/stats';
 import type { StaffSummary } from '../../types/api';
+import { groupLabel } from '../../utils/groupLabels';
 import {
   IconUsers,
   IconCheck,
@@ -348,7 +349,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                   <IconUsers size={22} />
                 </div>
                 <div>
-                  <div style={{ fontSize: '16px', fontWeight: 600 }}>GROUP_1</div>
+                  <div style={{ fontSize: '16px', fontWeight: 600 }}>{groupLabel('GROUP_1')}</div>
                   <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
                     {group1Count} {t.studentCount}
                   </div>
@@ -387,7 +388,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                   <IconUsers size={22} />
                 </div>
                 <div>
-                  <div style={{ fontSize: '16px', fontWeight: 600 }}>GROUP_2</div>
+                  <div style={{ fontSize: '16px', fontWeight: 600 }}>{groupLabel('GROUP_2')}</div>
                   <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
                     {group2Count} {t.studentCount}
                   </div>

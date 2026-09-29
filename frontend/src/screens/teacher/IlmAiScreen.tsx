@@ -8,6 +8,7 @@ import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { IconCheck, IconCross, IconMessage, IconPaperPlane, IconTrash } from '../../components/common/Icons';
 import { useLanguage } from '../../context/useLanguage';
 import type { AiConversation, AiConversationSummary, AiPendingAction, StudentView } from '../../types/api';
+import { groupLabel } from '../../utils/groupLabels';
 import '../../styles/ai-history.css';
 
 type GroupCode = 'GROUP_1' | 'GROUP_2';
@@ -172,7 +173,7 @@ export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assigne
           <div className="ilm-ai-context-picker">
             <label className="ilm-ai-context-title" htmlFor="ilm-ai-context">{c.context}</label>
             <select id="ilm-ai-context" className="form-input" disabled={busy || initializing} value={context} onChange={e => setContext(e.target.value)}>
-              <option value="none">{c.noContext}</option><optgroup label={c.group}>{assignedGroups.map(g => <option key={g} value={`group:${g}`}>{c.group} {g.slice(-1)}</option>)}</optgroup>
+              <option value="none">{c.noContext}</option><optgroup label={c.group}>{assignedGroups.map(g => <option key={g} value={`group:${g}`}>{groupLabel(g)}</option>)}</optgroup>
               <optgroup label={c.student}>{students.map(s => <option key={s.id} value={`student:${s.id}`}>{s.fullName}</option>)}</optgroup>
             </select>
           </div>
@@ -181,7 +182,7 @@ export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assigne
       <section className="ilm-ai-chat" aria-label="ILM AI" aria-busy={busy || initializing}>
         <div className="ilm-ai-toolbar">
           <button className="ilm-ai-history-toggle" type="button" aria-label={sidebarOpen ? c.closeHistory : c.openHistory} aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(value => !value)}><span aria-hidden="true">☰</span><span>{c.history}</span></button>
-          <div className="ilm-ai-toolbar-context">{context.startsWith('student:') ? students.find(s => `student:${s.id}` === context)?.fullName : context.startsWith('group:') ? `${c.group} ${context.slice(-1)}` : ''}</div>
+          <div className="ilm-ai-toolbar-context">{context.startsWith('student:') ? students.find(s => `student:${s.id}` === context)?.fullName : context.startsWith('group:') ? groupLabel(context.slice(6)) : ''}</div>
           <button className="ilm-ai-toolbar-new" type="button" disabled={busy || initializing} onClick={() => void openChat()}>{c.newChat}</button>
         </div>
         <div className="ilm-ai-messages" aria-live="polite">

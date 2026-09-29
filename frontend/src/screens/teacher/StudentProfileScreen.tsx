@@ -14,6 +14,7 @@ import { AssignTaskModal } from '../../components/forms/AssignTaskModal';
 import { studentApi } from '../../api/students';
 import { learningApi } from '../../api/learning';
 import { formatJournalEntry } from '../../data/quranPages';
+import { groupLabel } from '../../utils/groupLabels';
 import type {
   StudentView,
   LessonView,
@@ -235,7 +236,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
                   border: '1px solid var(--color-border)',
                 }}
               >
-                {student.groupCode || t.noGroupAssigned}
+                {student.groupCode ? groupLabel(student.groupCode) : t.noGroupAssigned}
               </span>
 
               <span

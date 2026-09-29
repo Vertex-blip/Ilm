@@ -7,6 +7,7 @@ import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { IconGlobe, IconLogout } from '../../components/common/Icons';
 import { authApi } from '../../api/auth';
 import { profileApi, type TeacherProfile } from '../../api/profile';
+import { groupLabel } from '../../utils/groupLabels';
 import '../../styles/profile.css';
 
 interface ProfileScreenProps {
@@ -22,24 +23,31 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenGroup }) => 
   const [loading, setLoading] = useState(teacher);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [busy, setBusy] = useState<'avatar' | 'password' | 'logout' | null>(null);
+  const [busy, setBusy] = useState<'avatar' | 'password' | 'profile' | 'logout' | null>(null);
   const submitting = useRef(false);
   const photoInput = useRef<HTMLInputElement>(null);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
+  const [profileEditing, setProfileEditing] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editPhone, setEditPhone] = useState('');
 
   useEffect(() => {
     if (!teacher) return;
     let active = true;
-    profileApi.get().then(data => { if (active) setProfile(data); })
+    profileApi.get().then(data => {
+      if (!active) return;
+      setProfile(data); setEditName(data.fullName); setEditEmail(data.email ?? ''); setEditPhone(data.phone ?? '');
+    })
       .catch(e => { if (active) setError(e instanceof Error ? e.message : t.errorGeneric); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [user?.id, teacher, t.errorGeneric]);
 
-  const run = async (action: 'avatar' | 'password' | 'logout', operation: () => Promise<void>) => {
+  const run = async (action: 'avatar' | 'password' | 'profile' | 'logout', operation: () => Promise<void>) => {
     if (submitting.current) return;
     submitting.current = true;
     setBusy(action); setError(''); setSuccess('');
@@ -68,6 +76,19 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenGroup }) => 
       setCurrentPassword(''); setNewPassword(''); setConfirmation(''); setPasswordOpen(false);
       await refreshUser();
       setSuccess(kk ? 'Құпия сөз өзгертілді.' : 'Пароль изменён.');
+    });
+  };
+
+  const saveProfile = (event: React.FormEvent) => {
+    event.preventDefault();
+    void run('profile', async () => {
+      const updated = await profileApi.update({
+        fullName: editName.trim(), email: editEmail.trim() || null, phone: editPhone.trim() || null,
+      });
+      setProfile(updated); setEditName(updated.fullName); setEditEmail(updated.email ?? ''); setEditPhone(updated.phone ?? '');
+      await refreshUser();
+      setProfileEditing(false);
+      setSuccess(kk ? 'Профиль деректері жаңартылды.' : 'Данные профиля обновлены.');
     });
   };
 
@@ -103,19 +124,27 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onOpenGroup }) => 
       {loading ? <LoadingSpinner message={t.loading} /> : <>
         <section className="card profile-section">
           <h3>{kk ? 'Менің деректерім' : 'Мои данные'}</h3>
-          <dl className="profile-details">
-            <div><dt>{t.fullName}</dt><dd>{name}</dd></div>
-            <div><dt>{kk ? 'Пайдаланушы аты' : 'Имя пользователя'}</dt><dd>{profile?.username ?? user.email}</dd></div>
-            {profile?.email && <div><dt>Email</dt><dd>{profile.email}</dd></div>}
-            {profile?.phone && <div><dt>Телефон</dt><dd>{profile.phone}</dd></div>}
-          </dl>
+          {profileEditing ? <form onSubmit={saveProfile} className="profile-password-form">
+            <div className="form-group"><label className="form-label" htmlFor="profile-full-name">{t.fullName}</label><input id="profile-full-name" className="form-input" value={editName} onChange={e => setEditName(e.target.value)} minLength={2} maxLength={160} autoComplete="name" required disabled={!!busy} /></div>
+            <div className="form-group"><label className="form-label" htmlFor="profile-recovery-email">{kk ? 'Қалпына келтіру email-ы' : 'Email для восстановления'}</label><input id="profile-recovery-email" className="form-input" type="email" value={editEmail} onChange={e => setEditEmail(e.target.value)} maxLength={255} autoComplete="email" disabled={!!busy} /></div>
+            <div className="form-group"><label className="form-label" htmlFor="profile-recovery-phone">{kk ? 'Телефон (+77001234567)' : 'Телефон (+77001234567)'}</label><input id="profile-recovery-phone" className="form-input" type="tel" value={editPhone} onChange={e => setEditPhone(e.target.value)} pattern="\\+[1-9][0-9]{7,14}" maxLength={16} autoComplete="tel" placeholder="+77001234567" disabled={!!busy} /><p className="form-hint">{kk ? 'Email мен телефонды кейін осы профильден өзгерте аласыз.' : 'Email и телефон можно будет изменить здесь в любое время.'}</p></div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button className="btn btn-primary" disabled={!!busy || editName.trim().length < 2}>{busy === 'profile' ? t.loading : t.save}</button><button type="button" className="btn btn-secondary" disabled={!!busy} onClick={() => { setProfileEditing(false); setEditName(profile?.fullName ?? ''); setEditEmail(profile?.email ?? ''); setEditPhone(profile?.phone ?? ''); }}>{t.cancel}</button></div>
+          </form> : <>
+            <dl className="profile-details">
+              <div><dt>{t.fullName}</dt><dd>{name}</dd></div>
+              <div><dt>{kk ? 'Пайдаланушы аты' : 'Имя пользователя'}</dt><dd>{profile?.username ?? user.email}</dd></div>
+              {profile?.email && <div><dt>Email</dt><dd>{profile.email}</dd></div>}
+              {profile?.phone && <div><dt>Телефон</dt><dd>{profile.phone}</dd></div>}
+            </dl>
+            {teacher && <button className="btn btn-secondary" disabled={!!busy} onClick={() => setProfileEditing(true)}>{kk ? 'Профильді өңдеу' : 'Изменить профиль'}</button>}
+          </>}
         </section>
         {profile && <section className="card profile-section">
           <h3>{t.myGroups}</h3>
           {profile.groups.length === 0 ? <p className="profile-muted">{kk ? 'Топтар әлі тағайындалмаған.' : 'Группы пока не назначены.'}</p> : <div className="profile-groups">
             {profile.groups.map(code => <button className="btn btn-secondary" key={code} disabled={!onOpenGroup || (code !== 'GROUP_1' && code !== 'GROUP_2')} onClick={() => {
               if (code === 'GROUP_1' || code === 'GROUP_2') onOpenGroup?.(code);
-            }}>{code === 'GROUP_1' ? (kk ? '1-топ' : 'Группа 1') : code === 'GROUP_2' ? (kk ? '2-топ' : 'Группа 2') : code}</button>)}
+            }}>{groupLabel(code)}</button>)}
           </div>}
         </section>}
       </>}

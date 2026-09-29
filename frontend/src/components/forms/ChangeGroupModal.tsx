@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Modal } from '../common/Modal';
 import { studentApi } from '../../api/students';
 import { useLanguage } from '../../context/useLanguage';
+import { groupLabel } from '../../utils/groupLabels';
 
 interface ChangeGroupModalProps {
   isOpen: boolean;
@@ -85,7 +86,7 @@ export const ChangeGroupModal: React.FC<ChangeGroupModalProps> = ({
               className={`btn ${selectedGroup === 'GROUP_1' ? 'btn-primary' : 'btn-secondary'}`}
               style={{ minHeight: '48px', fontSize: '15px' }}
             >
-              GROUP_1
+              {groupLabel('GROUP_1')}
             </button>
             <button
               type="button"
@@ -93,7 +94,7 @@ export const ChangeGroupModal: React.FC<ChangeGroupModalProps> = ({
               className={`btn ${selectedGroup === 'GROUP_2' ? 'btn-primary' : 'btn-secondary'}`}
               style={{ minHeight: '48px', fontSize: '15px' }}
             >
-              GROUP_2
+              {groupLabel('GROUP_2')}
             </button>
           </div>
         </div>

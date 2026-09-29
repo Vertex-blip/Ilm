@@ -15,6 +15,8 @@ export interface TeacherProfile {
 
 export const profileApi = {
   get: () => request<TeacherProfile>('/api/teacher/profile'),
+  update: (data: { fullName: string; email: string | null; phone: string | null }) =>
+    request<TeacherProfile>('/api/teacher/profile', { method: 'PUT', body: JSON.stringify(data) }),
   uploadAvatar: (file: File) => {
     const body = new FormData();
     body.append('file', file);

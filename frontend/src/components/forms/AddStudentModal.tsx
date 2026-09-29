@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { studentApi } from '../../api/students';
 import { Modal } from '../common/Modal';
+import { groupLabel } from '../../utils/groupLabels';
 
 interface Props {
   isOpen: boolean;
@@ -53,8 +54,8 @@ export const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess })
         <div className="form-group">
           <label className="form-label">Топ</label>
           <select className="form-input" value={groupCode} onChange={(e) => setGroupCode(e.target.value as 'GROUP_1' | 'GROUP_2')}>
-            <option value="GROUP_1">GROUP_1</option>
-            <option value="GROUP_2">GROUP_2</option>
+            <option value="GROUP_1">{groupLabel('GROUP_1')}</option>
+            <option value="GROUP_2">{groupLabel('GROUP_2')}</option>
           </select>
         </div>
         <div className="form-group">

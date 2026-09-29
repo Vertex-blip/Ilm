@@ -9,6 +9,7 @@ import { learningApi } from '../../api/learning';
 import { studentApi } from '../../api/students';
 import type { OwnSummary, LessonView, StudentView, StudentTaskView } from '../../types/api';
 import { IconBook, IconChart, IconArrowRight, IconCalendar } from '../../components/common/Icons';
+import { groupLabel } from '../../utils/groupLabels';
 
 interface StudentHomeScreenProps {
   onNavigateTab: (tab: 'lessons' | 'quran' | 'profile') => void;
@@ -108,7 +109,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
                 borderRadius: 'var(--radius-sm)',
               }}
             >
-              {studentProfile.groupCode || t.noGroup}
+              {studentProfile.groupCode ? groupLabel(studentProfile.groupCode) : t.noGroup}
             </span>
           </div>
         )}

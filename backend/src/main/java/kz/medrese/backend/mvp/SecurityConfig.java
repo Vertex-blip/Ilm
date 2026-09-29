@@ -72,6 +72,7 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/change-password").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/teacher/groups").hasRole("TEACHER")
                 .requestMatchers(HttpMethod.GET, "/api/teacher/profile", "/api/teacher/profile/avatar").hasRole("TEACHER")
+                .requestMatchers(HttpMethod.PUT, "/api/teacher/profile").hasRole("TEACHER")
                 .requestMatchers(HttpMethod.POST, "/api/teacher/profile/avatar").hasRole("TEACHER")
                 .requestMatchers(HttpMethod.DELETE, "/api/teacher/profile/avatar").hasRole("TEACHER")
                 .requestMatchers(HttpMethod.POST, "/api/ai/chat").hasRole("TEACHER")
@@ -88,6 +89,7 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/students/**").hasAnyRole("TEACHER", "ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/students/**").hasAnyRole("TEACHER", "ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/admin/teachers").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/admin/teachers/*/temporary-password").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/admin/teachers/*").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/admin/users", "/api/admin/users/*",
                         "/api/admin/teachers/*/groups", "/api/admin/teachers/*/recovery-contact").hasRole("ADMIN")

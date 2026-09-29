@@ -9,6 +9,7 @@ import { isSessionOrAbortError } from '../../api/sessionManager';
 import { formatJournalEntry } from '../../data/quranPages';
 import type { ProgressType, ProgressView, StudentView } from '../../types/api';
 import { useLanguage } from '../../context/useLanguage';
+import { groupLabel } from '../../utils/groupLabels';
 
 interface JournalSelection { student: StudentView; type: ProgressType; entry?: ProgressView | null; }
 
@@ -106,7 +107,7 @@ export const TeacherQuranScreen: React.FC = () => {
           <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginTop: '7px', textTransform: 'capitalize' }}>{formattedDate}</div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '7px', marginBottom: '14px' }}>
-          {(['ALL', 'GROUP_1', 'GROUP_2'] as const).map((value) => <button key={value} className={`btn ${group === value ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setGroup(value)}>{value === 'ALL' ? t.allGroupsFilter : value}</button>)}
+          {(['ALL', 'GROUP_1', 'GROUP_2'] as const).map((value) => <button key={value} className={`btn ${group === value ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setGroup(value)}>{value === 'ALL' ? t.allGroupsFilter : groupLabel(value)}</button>)}
         </div>
         <div style={{ padding: '10px 12px', background: 'var(--color-primary-light)', borderRadius: 'var(--radius-md)', marginBottom: '12px', fontSize: '12.5px', color: 'var(--color-primary)' }}>
           {t.quranJournalHint}
@@ -114,7 +115,7 @@ export const TeacherQuranScreen: React.FC = () => {
         {loading ? <LoadingSpinner message={t.journalLoadingMsg} /> : visible.length === 0 ? <div className="card" style={{ padding: '30px', textAlign: 'center', color: 'var(--color-text-muted)' }}>{t.noActiveStudentsInGroup}</div> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
             {visible.map((student, index) => <div key={student.id} className="card" style={{ padding: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', marginBottom: '9px' }}><strong style={{ fontSize: '14px' }}>{index + 1}. {student.fullName}</strong><span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{student.groupCode}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', marginBottom: '9px' }}><strong style={{ fontSize: '14px' }}>{index + 1}. {student.fullName}</strong><span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{groupLabel(student.groupCode)}</span></div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>{journalCell(student, 'NEW_MEMORIZATION')}{journalCell(student, 'REVISION')}</div>
             </div>)}
           </div>

@@ -6,6 +6,7 @@ import { getSurahForPage, getPageJuz, getJuzPageRange } from '../../data/quranPa
 import { SURAHS } from '../../data/surahs';
 import type { StudentView, ProgressView, ProgressType, ProgressQuality, ProgressInputPayload } from '../../types/api';
 import { IconCheck, IconTrash } from '../common/Icons';
+import { groupLabel } from '../../utils/groupLabels';
 
 interface JournalEntryModalProps {
   isOpen: boolean;
@@ -260,7 +261,7 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
           {student.fullName}
         </div>
         <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
-          {formattedDate} · {student.groupCode || 'Топсыз'}
+          {formattedDate} · {student.groupCode ? groupLabel(student.groupCode) : 'Топсыз'}
         </div>
       </div>
 

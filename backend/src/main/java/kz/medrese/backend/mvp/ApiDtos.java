@@ -30,8 +30,14 @@ final class ApiDtos {
     record TeacherGroups(@NotNull Set<String> groupCodes) { }
     record TeacherCreate(@NotBlank @Size(min = 3, max = 64) String username,
                          @NotBlank @Size(min = 2, max = 160) String fullName,
-                         @NotBlank @Size(min = 12, max = 128) String temporaryPassword,
+                         @Size(min = 12, max = 128) String temporaryPassword,
                          @NotNull Set<String> groupCodes) { }
+    record TeacherCredential(Long id, String email, String fullName, Role role, AccountStatus status,
+                             boolean mustChangePassword, Instant createdAt, Instant updatedAt,
+                             String temporaryPassword) { }
+    record TeacherProfileUpdate(@NotBlank @Size(min = 2, max = 160) String fullName,
+                                @Email @Size(max = 255) String email,
+                                @Pattern(regexp = "\\+[1-9][0-9]{7,14}") String phone) { }
     record TeacherEdit(@NotBlank @Size(min = 3, max = 64) String username,
                        @NotBlank @Size(min = 2, max = 160) String fullName,
                        @NotNull Set<String> groupCodes) { }

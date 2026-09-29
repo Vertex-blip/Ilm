@@ -12,6 +12,7 @@ import { learningApi } from '../../api/learning';
 import { isSessionOrAbortError } from '../../api/sessionManager';
 import { formatJournalEntry } from '../../data/quranPages';
 import type { StudentView, LessonStatus, ProgressView, ProgressType } from '../../types/api';
+import { groupLabel } from '../../utils/groupLabels';
 import {
   IconCalendar,
   IconCheck,
@@ -327,7 +328,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
   return (
     <div style={{ paddingBottom: '40px' }}>
       <Header
-        title={groupCode}
+        title={groupLabel(groupCode)}
         subtitle={`${students.length} ${t.studentCount} · Тапсырма журналы`}
         onBack={onBack}
       />

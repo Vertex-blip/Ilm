@@ -1,5 +1,7 @@
 package kz.medrese.backend.mvp;
 
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -9,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class AdminService {
+    private static final SecureRandom RANDOM = new SecureRandom();
     private final AuthService auth;
     private final UserRepository users;
     private final ProfileRepository profiles;
@@ -88,22 +91,48 @@ class AdminService {
     }
 
     @Transactional
-    ApiDtos.UserView createTeacher(ApiDtos.TeacherCreate input) {
+    ApiDtos.TeacherCredential createTeacher(ApiDtos.TeacherCreate input) {
         User actor = admin();
         String username = validUsername(input.username());
         if (users.existsByEmail(username)) throw ApiFailure.conflict("Username is already registered");
         validateCodes(input.groupCodes());
+        String temporaryPassword = input.temporaryPassword() == null || input.temporaryPassword().isBlank()
+                ? generateTemporaryPassword() : input.temporaryPassword();
         User teacher = new User();
         teacher.email = username;
         teacher.fullName = input.fullName().trim();
-        teacher.passwordHash = passwords.encode(input.temporaryPassword());
+        teacher.passwordHash = passwords.encode(temporaryPassword);
         teacher.mustChangePassword = true;
         teacher.role = Role.TEACHER;
         teacher.status = AccountStatus.ACTIVE;
         users.save(teacher);
         saveGroups(teacher.id, input.groupCodes());
         audit.record(actor.id, "USER_CREATED", "USER", teacher.id);
-        return AuthService.view(teacher);
+        return credential(teacher, temporaryPassword);
+    }
+
+    @Transactional
+    ApiDtos.TeacherCredential issueTemporaryPassword(Long teacherId) {
+        User actor = admin();
+        User teacher = users.findById(teacherId).orElseThrow(ApiFailure::missing);
+        if (teacher.role != Role.TEACHER) throw ApiFailure.invalid("User is not a teacher");
+        String temporaryPassword = generateTemporaryPassword();
+        teacher.passwordHash = passwords.encode(temporaryPassword);
+        teacher.mustChangePassword = true;
+        users.save(teacher);
+        audit.record(actor.id, "TEACHER_TEMPORARY_PASSWORD_ISSUED", "USER", teacher.id);
+        return credential(teacher, temporaryPassword);
+    }
+
+    private static String generateTemporaryPassword() {
+        byte[] random = new byte[18];
+        RANDOM.nextBytes(random);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+    }
+
+    private static ApiDtos.TeacherCredential credential(User teacher, String temporaryPassword) {
+        return new ApiDtos.TeacherCredential(teacher.id, teacher.email, teacher.fullName, teacher.role,
+                teacher.status, teacher.mustChangePassword, teacher.createdAt, teacher.updatedAt, temporaryPassword);
     }
 
     @Transactional

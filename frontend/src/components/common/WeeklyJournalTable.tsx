@@ -2,6 +2,7 @@ import React from 'react';
 import type { StudentView, ProgressView, ProgressType } from '../../types/api';
 import { formatJournalEntry } from '../../data/quranPages';
 import { IconChevronLeft, IconChevronRight } from './Icons';
+import { groupLabel } from '../../utils/groupLabels';
 
 interface WeeklyJournalTableProps {
   students: StudentView[];
@@ -127,7 +128,7 @@ export const WeeklyJournalTable: React.FC<WeeklyJournalTableProps> = ({
             مركز التحفيظ
           </div>
           <div style={{ fontWeight: 800, fontSize: '16px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            Тапсырманың орындалуы ({groupCode})
+            Тапсырманың орындалуы ({groupLabel(groupCode)})
           </div>
           <div style={{ fontSize: '13px', fontWeight: 600 }}>
             {startDateStr} – {endDateStr}.{yearStr}

@@ -22,6 +22,7 @@ class IlmAiService {
 
             DOMAIN & MEDRESE TERMINOLOGY:
             - ILM is designed for Quran memorization (Құран жаттау) in medreses.
+            - Group identifiers are internal: GROUP_1 is Сороковая and GROUP_2 is Жібек Жолы. Use these human-readable names in replies; never show the identifiers.
             - "пара" (Kazakh/Russian) = Quran Juz (1 to 30), estimated as 20 pages per juz.
             - "NEW_MEMORIZATION" = жаңа сабақ / жаттау (new memorization).
             - "REVISION" = қайталау (revision of memorized pages).

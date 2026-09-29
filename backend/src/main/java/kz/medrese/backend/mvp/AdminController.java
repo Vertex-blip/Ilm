@@ -28,8 +28,13 @@ class AdminController {
     }
 
     @PostMapping("/teachers")
-    ResponseEntity<ApiDtos.UserView> createTeacher(@Valid @RequestBody ApiDtos.TeacherCreate input) {
+    ResponseEntity<ApiDtos.TeacherCredential> createTeacher(@Valid @RequestBody ApiDtos.TeacherCreate input) {
         return ResponseEntity.status(HttpStatus.CREATED).body(admin.createTeacher(input));
+    }
+
+    @PostMapping("/teachers/{id}/temporary-password")
+    ApiDtos.TeacherCredential issueTemporaryPassword(@PathVariable Long id) {
+        return admin.issueTemporaryPassword(id);
     }
 
     @PutMapping("/teachers/{id}")

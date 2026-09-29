@@ -10,6 +10,7 @@ import { studentApi } from '../../api/students';
 import { isSessionOrAbortError } from '../../api/sessionManager';
 import type { StudentView } from '../../types/api';
 import { IconChevronRight, IconPlus } from '../../components/common/Icons';
+import { groupLabel } from '../../utils/groupLabels';
 
 interface StudentsListScreenProps {
   assignedGroups: Array<'GROUP_1' | 'GROUP_2'>;
@@ -108,7 +109,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
             }}
           >
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 600 }}>GROUP_1</div>
+              <div style={{ fontSize: '14px', fontWeight: 600 }}>{groupLabel('GROUP_1')}</div>
               <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
                 {activeStudents.filter((s) => s.groupCode === 'GROUP_1').length} {t.studentCount}
               </div>
@@ -130,7 +131,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
             }}
           >
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 600 }}>GROUP_2</div>
+              <div style={{ fontSize: '14px', fontWeight: 600 }}>{groupLabel('GROUP_2')}</div>
               <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
                 {activeStudents.filter((s) => s.groupCode === 'GROUP_2').length} {t.studentCount}
               </div>
@@ -404,7 +405,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
                           textOverflow: 'ellipsis',
                         }}
                       >
-                        {student.groupCode || t.noGroup}
+                        {student.groupCode ? groupLabel(student.groupCode) : t.noGroup}
                         {student.email.endsWith('@ilm.invalid') ? '' : ` • ${student.email}`}
                       </div>
                     </div>
