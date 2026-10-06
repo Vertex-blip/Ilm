@@ -372,6 +372,138 @@ class MvpIntegrationTests {
                 .andExpect(status().isNotFound());
     }
 
+    @Test void saturdayJournalMutationsKeepWeekdayTotalsUnchanged() throws Exception {
+        createJournalProgress(student, teacher, "2026-09-21", ProgressType.NEW_MEMORIZATION, 10, 11, "");
+        createJournalProgress(student, teacher, "2026-09-22", ProgressType.NEW_MEMORIZATION, 12, 12, "0.5 бет");
+        createJournalProgress(student, teacher, "2026-09-25", ProgressType.REVISION, 30, 49, "");
+        assertWeekdayPageTotals();
+
+        for (ProgressType type : ProgressType.values()) {
+            JsonNode created = createJournalProgress(student, teacher, "2026-09-26", type, 10, 29, "");
+            assertThat(created.path("pageFrom").asInt()).isEqualTo(10);
+            assertThat(created.path("pageTo").asInt()).isEqualTo(29);
+            assertThat(created.path("weeklyPageCount").asDouble()).isZero();
+            assertWeekdayPageTotals();
+
+            mvc.perform(put("/api/students/" + student.id + "/quran-progress/" + created.path("id").asLong())
+                    .with(user(teacher.email).roles("TEACHER")).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(journalProgressBody("2026-09-26", type, 10, 39, "")))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.pageTo").value(39))
+                    .andExpect(jsonPath("$.weeklyPageCount").value(0.0));
+            assertWeekdayPageTotals();
+        }
+
+        JsonNode saturday = journal(teacher, "2026-09-26", null);
+        assertThat(saturday).hasSize(2);
+        for (JsonNode entry : saturday) {
+            assertThat(entry.path("weeklyPageCount").asDouble()).isZero();
+            assertThat(entry.path("pageFrom").asInt()).isEqualTo(10);
+            assertThat(entry.path("pageTo").asInt()).isEqualTo(39);
+            mvc.perform(delete("/api/students/" + student.id + "/quran-progress/" + entry.path("id").asLong())
+                    .with(user(teacher.email).roles("TEACHER")).with(csrf()))
+                    .andExpect(status().isNoContent());
+            assertWeekdayPageTotals();
+        }
+        assertThat(journal(teacher, "2026-09-26", null)).isEmpty();
+    }
+
+    @Test void journalWeeklyPageCountsRespectGroupVisibility() throws Exception {
+        createJournalProgress(student, teacher, "2026-09-21", ProgressType.NEW_MEMORIZATION, 10, 11, "");
+        createJournalProgress(student, teacher, "2026-09-26", ProgressType.NEW_MEMORIZATION, 10, 11, "");
+        createJournalProgress(student, teacher, "2026-09-27", ProgressType.REVISION, 20, 29, "");
+        createJournalProgress(other, admin, "2026-09-21", ProgressType.NEW_MEMORIZATION, 40, 59, "");
+        createJournalProgress(other, admin, "2026-09-26", ProgressType.REVISION, 40, 59, "");
+
+        JsonNode teacherWeek = journal(teacher, "2026-09-21", "2026-09-27");
+        assertThat(teacherWeek).hasSize(3);
+        double pages = 0;
+        for (JsonNode entry : teacherWeek) {
+            assertThat(entry.path("studentId").asLong()).isEqualTo(student.id);
+            assertThat(entry.has("weeklyPageCount")).isTrue();
+            pages += entry.path("weeklyPageCount").asDouble();
+            if (!"2026-09-21".equals(entry.path("date").asText())) {
+                assertThat(entry.path("weeklyPageCount").asDouble()).isZero();
+                assertThat(entry.path("pageFrom").asInt()).isPositive();
+            }
+        }
+        assertThat(pages).isEqualTo(2.0);
+        assertThat(journal(admin, "2026-09-21", "2026-09-27")).hasSize(5);
+        JsonNode saturday = journal(teacher, "2026-09-26", null);
+        assertThat(saturday).hasSize(1);
+        assertThat(saturday.get(0).path("studentId").asLong()).isEqualTo(student.id);
+        assertThat(saturday.get(0).path("weeklyPageCount").asDouble()).isZero();
+        mvc.perform(get("/api/students/quran-journal").param("date", "2026-09-26")
+                .with(user(student.email).roles("STUDENT"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/students/quran-journal").param("startDate", "2026-09-21")
+                .param("endDate", "2026-09-27").with(user(student.email).roles("STUDENT")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test void weekdayJournalPageCountsPreserveSubmissionMarkersAndPageFallback() throws Exception {
+        record CountCase(String note, double expected) { }
+        for (CountCase sample : List.of(new CountCase("-", 0), new CountCase("—", 0),
+                new CountCase("Тапсырмады", 0), new CountCase("қайт.", 0),
+                new CountCase("Қайталау керек", 0), new CountCase("нашар", 2),
+                new CountCase("нашар 0.5", 2), new CountCase("0.5 бет", 0.5),
+                new CountCase("жарты бет", 0.5))) {
+            JsonNode entry = createJournalProgress(student, teacher, "2026-09-21", ProgressType.REVISION,
+                    10, 11, sample.note());
+            assertThat(entry.path("weeklyPageCount").asDouble()).as(sample.note()).isEqualTo(sample.expected());
+        }
+
+        for (CountCase sample : List.of(new CountCase("", 1), new CountCase("нашар", 0))) {
+            var input = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(
+                    journalProgressBody("2026-09-22", ProgressType.NEW_MEMORIZATION, 10, 11, sample.note()));
+            input.remove(List.of("pageFrom", "pageTo"));
+            mvc.perform(post("/api/students/" + student.id + "/quran-progress")
+                    .with(user(teacher.email).roles("TEACHER")).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(input)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.weeklyPageCount").value(sample.expected()));
+        }
+    }
+
+    private JsonNode createJournalProgress(User target, User actor, String date, ProgressType type,
+                                           int pageFrom, int pageTo, String note) throws Exception {
+        String body = mvc.perform(post("/api/students/" + target.id + "/quran-progress")
+                .with(user(actor.email).roles(actor.role.name())).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(journalProgressBody(date, type, pageFrom, pageTo, note)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        JsonNode entry = json.readTree(body);
+        assertThat(entry.has("weeklyPageCount")).isTrue();
+        return entry;
+    }
+
+    private String journalProgressBody(String date, ProgressType type, int pageFrom, int pageTo, String note)
+            throws Exception {
+        return json.writeValueAsString(Map.of("date", date, "type", type.name(), "surah", 2,
+                "ayahFrom", 1, "ayahTo", 10, "pageFrom", pageFrom, "pageTo", pageTo,
+                "quality", "GOOD", "note", note));
+    }
+
+    private JsonNode journal(User actor, String start, String end) throws Exception {
+        var request = get("/api/students/quran-journal").with(user(actor.email).roles(actor.role.name()));
+        if (end == null) request.param("date", start);
+        else request.param("startDate", start).param("endDate", end);
+        return json.readTree(mvc.perform(request).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+    }
+
+    private void assertWeekdayPageTotals() throws Exception {
+        JsonNode week = journal(teacher, "2026-09-21", "2026-09-26");
+        double memorization = 0;
+        double revision = 0;
+        for (JsonNode entry : week) {
+            assertThat(entry.has("weeklyPageCount")).isTrue();
+            double pages = entry.path("weeklyPageCount").asDouble();
+            if ("NEW_MEMORIZATION".equals(entry.path("type").asText())) memorization += pages;
+            else revision += pages;
+        }
+        assertThat(memorization).isEqualTo(2.5);
+        assertThat(revision).isEqualTo(20.0);
+    }
+
     @Test void privateNotesAreNotExposedToStudents() throws Exception {
         mvc.perform(post("/api/students/" + student.id + "/notes")
                 .with(user(teacher.email).roles("TEACHER")).with(csrf())

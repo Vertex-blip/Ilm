@@ -41,13 +41,12 @@ export const WeeklyJournalTable: React.FC<WeeklyJournalTableProps> = ({
     return entries.find((e) => e.studentId === studentId && e.date === date && e.type === type);
   };
 
-  // Calculate total pages for student for the week
+  // The backend supplies weekday contributions; Saturday recitations contribute zero.
   const calculateWeeklyTotal = (studentId: number, type: ProgressType): number => {
     return weekDates.reduce((acc, date) => {
       const entry = getEntry(studentId, date, type);
       if (!entry) return acc;
-      const formatted = formatJournalEntry(entry);
-      return acc + formatted.pageCount;
+      return acc + entry.weeklyPageCount;
     }, 0);
   };
 
@@ -174,13 +173,20 @@ export const WeeklyJournalTable: React.FC<WeeklyJournalTableProps> = ({
               {DAY_NAMES_KZ.map((dayName, idx) => {
                 const datePart = weekDates[idx] ? weekDates[idx].split('-').slice(1).reverse().join('/') : '';
                 return (
-                  <th key={dayName} style={{ border: '1px solid #000', padding: '6px 4px', minWidth: '80px' }}>
+                  <th
+                    key={dayName}
+                    title={idx === 5 ? 'Апталық сабақты тапсыру. Апталық қорытындыға қосылмайды.' : undefined}
+                    style={{ border: '1px solid #000', padding: '6px 4px', minWidth: '80px' }}
+                  >
                     <div>{dayName}</div>
                     <div style={{ fontSize: '11px', fontWeight: 500, opacity: 0.85 }}>{datePart}</div>
                   </th>
                 );
               })}
-              <th style={{ border: '1px solid #000', padding: '6px 6px', width: '70px' }}>
+              <th
+                title="Дүйсенбі–жұма сабақтарының бет саны"
+                style={{ border: '1px solid #000', padding: '6px 6px', width: '70px' }}
+              >
                 Апталық қорытынды
               </th>
             </tr>

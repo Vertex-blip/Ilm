@@ -1,8 +1,10 @@
 package kz.medrese.backend.mvp;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -311,7 +313,25 @@ class LearningService {
         return new ApiDtos.ProgressView(entry.id, entry.studentId, entry.date, entry.surah,
                 entry.ayahFrom, entry.ayahTo, entry.pageFrom, entry.pageTo, entry.juz,
                 entry.type, entry.quality, entry.note,
-                entry.recordedBy, entry.createdAt, entry.updatedAt);
+                entry.recordedBy, entry.createdAt, entry.updatedAt, weeklyPageCount(entry));
+    }
+
+    private static double weeklyPageCount(QuranProgress entry) {
+        // Saturday records the recitation of the week's lessons, not additional lessons.
+        DayOfWeek day = entry.date.getDayOfWeek();
+        if (day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY) return 0;
+
+        String note = entry.note == null ? "" : entry.note.trim().toLowerCase(Locale.ROOT);
+        if (note.equals("-") || note.equals("—") || note.equals("тапсырмады")
+                || note.startsWith("қайт")) return 0;
+
+        boolean hasPages = entry.pageFrom != null && entry.pageTo != null;
+        if (note.contains("нашар")) {
+            return hasPages ? Math.max(0.5, entry.pageTo - entry.pageFrom + 1) : 0;
+        }
+        if (!hasPages) return 1;
+        return note.contains("0.5") || note.contains("жарты")
+                ? 0.5 : entry.pageTo - entry.pageFrom + 1;
     }
 
     private static ApiDtos.NoteView noteView(TeacherNote note) {

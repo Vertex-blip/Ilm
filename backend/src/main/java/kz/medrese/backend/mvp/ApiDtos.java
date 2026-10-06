@@ -72,7 +72,8 @@ final class ApiDtos {
     record ProgressView(Long id, Long studentId, LocalDate date, int surah, int ayahFrom,
                         int ayahTo, Integer pageFrom, Integer pageTo, Integer juz,
                         ProgressType type, ProgressQuality quality,
-                        String note, Long recordedBy, Instant createdAt, Instant updatedAt) { }
+                        String note, Long recordedBy, Instant createdAt, Instant updatedAt,
+                        double weeklyPageCount) { }
     record NoteView(Long id, Long studentId, Long authorId, String text, Instant createdAt) { }
     record TaskView(Long id, Long studentId, ProgressType type, int pageFrom, int pageTo,
                     LocalDate dueDate, String note, boolean completed, Long assignedBy,

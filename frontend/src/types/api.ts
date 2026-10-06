@@ -61,6 +61,7 @@ export interface ProgressView {
   recordedBy: number;
   createdAt: string;
   updatedAt: string;
+  weeklyPageCount: number;
 }
 
 export interface StudentTaskView {
