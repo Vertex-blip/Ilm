@@ -62,6 +62,10 @@ export interface ProgressView {
   createdAt: string;
   updatedAt: string;
   weeklyPageCount: number;
+  pages: number[] | null;
+  pageCount: number;
+  wholeSurah: boolean;
+  submittedPageCount: number | null;
 }
 
 export interface StudentTaskView {
@@ -131,6 +135,9 @@ export interface ProgressInputPayload {
   type: ProgressType;
   quality: ProgressQuality;
   note?: string | null;
+  pages?: number[] | null;
+  pageCount?: number | null;
+  wholeSurah?: boolean;
 }
 
 export interface StudentEditPayload {

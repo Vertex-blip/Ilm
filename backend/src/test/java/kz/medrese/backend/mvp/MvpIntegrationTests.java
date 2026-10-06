@@ -2,11 +2,13 @@ package kz.medrese.backend.mvp;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.servlet.http.Cookie;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Base64;
@@ -462,6 +464,153 @@ class MvpIntegrationTests {
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.weeklyPageCount").value(sample.expected()));
         }
+    }
+
+    @Test void explicitJournalPagesPreserveFractionalCountsAndSaturdaySeparation() throws Exception {
+        ObjectNode input = selectedPagesInput("2026-09-21");
+        input.put("pageCount", 1.5).put("note", "0.5 беттен бастады");
+        JsonNode created = saveJournalProgress(input, null);
+        long id = created.path("id").asLong();
+        assertSelectedPages(created, 1.5, 1.5);
+        assertSelectedPages(journal(teacher, "2026-09-21", null).get(0), 1.5, 1.5);
+        assertSelectedPages(journal(teacher, "2026-09-21", "2026-09-26").get(0), 1.5, 1.5);
+        for (String path : List.of("/api/students/me/quran-progress", "/api/students/" + student.id + "/quran-progress")) {
+            User actor = path.contains("/me/") ? student : teacher;
+            JsonNode entries = json.readTree(mvc.perform(get(path).with(user(actor.email).roles(actor.role.name())))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            assertSelectedPages(entries.get(0), 1.5, 1.5);
+        }
+
+        record TypedCountCase(String note, double expected) { }
+        for (TypedCountCase sample : List.of(new TypedCountCase("-", 0), new TypedCountCase("—", 0),
+                new TypedCountCase("Тапсырмады", 0), new TypedCountCase("қайт.", 0),
+                new TypedCountCase("Қайталау керек", 0), new TypedCountCase("нашар", 1.5),
+                new TypedCountCase("нашар 0.5", 1.5), new TypedCountCase("жарты бет", 1.5))) {
+            input.put("note", sample.note());
+            JsonNode edited = saveJournalProgress(input, id);
+            assertSelectedPages(edited, sample.expected(), sample.expected());
+            assertThat(edited.path("submittedPageCount").asDouble()).isEqualTo(1.5);
+        }
+
+        input.put("pageCount", 2.0).put("note", "0.5 туралы ескерту");
+        assertSelectedPages(saveJournalProgress(input, id), 2, 2);
+        ObjectNode saturdayInput = selectedPagesInput("2026-09-26");
+        saturdayInput.put("pageCount", 1.5);
+        assertSelectedPages(saveJournalProgress(saturdayInput, null), 1.5, 0);
+        JsonNode week = journal(teacher, "2026-09-21", "2026-09-26");
+        assertThat(week).hasSize(2);
+        assertSelectedPages(week.get(0), 2, 2);
+        assertSelectedPages(week.get(1), 1.5, 0);
+        assertSelectedPages(journal(teacher, "2026-09-26", null).get(0), 1.5, 0);
+    }
+
+    @Test void wholeSurahJournalEntriesUseCanonicalAyahsAndClearPreviousModes() throws Exception {
+        ObjectNode whole = newJournalInput("2026-09-21");
+        whole.put("surah", 88).put("wholeSurah", true);
+        whole.remove(List.of("ayahFrom", "ayahTo"));
+        JsonNode created = saveJournalProgress(whole, null);
+        long id = created.path("id").asLong();
+        assertWholeSurah(created, 0);
+
+        whole.put("pageCount", 0.5).put("note", "нашар");
+        assertWholeSurah(saveJournalProgress(whole, id), 0.5);
+        ObjectNode pages = selectedPagesInput("2026-09-21");
+        pages.put("note", "жарты туралы ескерту");
+        JsonNode switched = saveJournalProgress(pages, id);
+        assertSelectedPages(switched, 2, 2);
+        assertThat(switched.path("submittedPageCount").asDouble()).isEqualTo(2);
+        pages.putArray("pages").add(573).add(571);
+        JsonNode reordered = saveJournalProgress(pages, id);
+        assertThat(reordered.path("pages")).extracting(JsonNode::asInt).containsExactly(573, 571);
+        assertThat(reordered.path("pageFrom").asInt()).isEqualTo(571);
+        assertThat(reordered.path("pageTo").asInt()).isEqualTo(573);
+
+        ObjectNode legacy = (ObjectNode) json.readTree(journalProgressBody("2026-09-21",
+                ProgressType.NEW_MEMORIZATION, 10, 11, ""));
+        legacy.put("juz", 1);
+        JsonNode range = saveJournalProgress(legacy, id);
+        assertThat(range.path("wholeSurah").asBoolean()).isFalse();
+        assertThat(range.path("pages").isNull()).isTrue();
+        assertThat(range.path("submittedPageCount").isNull()).isTrue();
+        assertThat(range.path("pageCount").asDouble()).isEqualTo(2);
+        assertThat(range.path("juz").asInt()).isEqualTo(1);
+        whole.remove("pageCount");
+        whole.put("note", "").put("ayahFrom", 2).put("ayahTo", 3);
+        assertWholeSurah(saveJournalProgress(whole, id), 0);
+        assertWholeSurah(journal(teacher, "2026-09-21", null).get(0), 0);
+    }
+
+    @Test void journalRejectsInvalidPageCountsSelectionsAndConflictingModes() throws Exception {
+        List<ObjectNode> invalid = new ArrayList<>();
+        for (List<Integer> pages : List.of(List.<Integer>of(), List.of(571, 571), List.of(0, 573), List.of(571, 605))) {
+            ObjectNode input = newJournalInput("2026-09-21");
+            input.set("pages", json.valueToTree(pages));
+            invalid.add(input);
+        }
+        ObjectNode nullPage = newJournalInput("2026-09-21");
+        nullPage.putArray("pages").add(571).addNull();
+        invalid.add(nullPage);
+        for (double count : new double[] {0, -0.5, 1.25, 1, 2.5, 604.5}) {
+            invalid.add(selectedPagesInput("2026-09-21").put("pageCount", count));
+        }
+        invalid.add(selectedPagesInput("2026-09-21").put("wholeSurah", true));
+        invalid.add(selectedPagesInput("2026-09-21").put("pageFrom", 571).put("pageTo", 573));
+        invalid.add(newJournalInput("2026-09-21").put("wholeSurah", true).put("pageFrom", 571).put("pageTo", 573));
+        invalid.add(newJournalInput("2026-09-21").put("wholeSurah", true).put("juz", 1));
+        invalid.add(newJournalInput("2026-09-21").put("pageCount", 0.5));
+        for (ObjectNode input : invalid) {
+            mvc.perform(post("/api/students/" + student.id + "/quran-progress")
+                    .with(user(teacher.email).roles("TEACHER")).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(input)))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(progress.findByStudentIdOrderByDateDescIdDesc(student.id)).isEmpty();
+    }
+
+    private ObjectNode newJournalInput(String date) {
+        return json.createObjectNode().put("date", date).put("type", "NEW_MEMORIZATION")
+                .put("surah", 2).put("ayahFrom", 1).put("ayahTo", 10).put("quality", "GOOD").put("note", "");
+    }
+
+    private ObjectNode selectedPagesInput(String date) {
+        ObjectNode input = newJournalInput(date);
+        input.putArray("pages").add(571).add(573);
+        return input;
+    }
+
+    private JsonNode saveJournalProgress(ObjectNode input, Long id) throws Exception {
+        String path = "/api/students/" + student.id + "/quran-progress";
+        var request = id == null ? post(path) : put(path + "/" + id);
+        String body = mvc.perform(request.with(user(teacher.email).roles("TEACHER")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(input)))
+                .andExpect(id == null ? status().isCreated() : status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode entry = json.readTree(body);
+        assertThat(entry.has("pageCount")).isTrue();
+        assertThat(entry.has("submittedPageCount")).isTrue();
+        return entry;
+    }
+
+    private void assertSelectedPages(JsonNode entry, double count, double weeklyCount) {
+        assertThat(entry.path("pages")).extracting(JsonNode::asInt).containsExactly(571, 573);
+        assertThat(entry.path("pageFrom").asInt()).isEqualTo(571);
+        assertThat(entry.path("pageTo").asInt()).isEqualTo(573);
+        assertThat(entry.path("pageCount").asDouble()).isEqualTo(count);
+        assertThat(entry.path("weeklyPageCount").asDouble()).isEqualTo(weeklyCount);
+        assertThat(entry.path("wholeSurah").asBoolean()).isFalse();
+    }
+
+    private void assertWholeSurah(JsonNode entry, double count) {
+        assertThat(entry.path("wholeSurah").asBoolean()).isTrue();
+        assertThat(entry.path("surah").asInt()).isEqualTo(88);
+        assertThat(entry.path("ayahFrom").asInt()).isEqualTo(1);
+        assertThat(entry.path("ayahTo").asInt()).isEqualTo(26);
+        assertThat(entry.path("pages").isNull()).isTrue();
+        assertThat(entry.path("pageFrom").isNull()).isTrue();
+        assertThat(entry.path("pageTo").isNull()).isTrue();
+        assertThat(entry.path("juz").isNull()).isTrue();
+        assertThat(entry.path("pageCount").asDouble()).isEqualTo(count);
+        assertThat(entry.path("weeklyPageCount").asDouble()).isEqualTo(count);
     }
 
     private JsonNode createJournalProgress(User target, User actor, String date, ProgressType type,

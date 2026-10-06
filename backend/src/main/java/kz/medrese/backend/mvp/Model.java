@@ -1,6 +1,7 @@
 package kz.medrese.backend.mvp;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -89,6 +90,9 @@ class QuranProgress extends TimedEntity {
     @Column(name = "ayah_to", nullable = false) int ayahTo;
     @Column(name = "page_from") Integer pageFrom;
     @Column(name = "page_to") Integer pageTo;
+    @Column(name = "page_numbers", length = 2415) String pageNumbers;
+    @Column(name = "submitted_page_count", precision = 4, scale = 1) BigDecimal submittedPageCount;
+    @Column(name = "whole_surah", nullable = false) boolean wholeSurah;
     Integer juz;
     @Enumerated(EnumType.STRING) @Column(name = "progress_type", nullable = false) ProgressType type;
     @Enumerated(EnumType.STRING) @Column(nullable = false) ProgressQuality quality;

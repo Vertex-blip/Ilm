@@ -275,6 +275,7 @@ export const WeeklyJournalTable: React.FC<WeeklyJournalTableProps> = ({
                             <span
                               style={{
                                 fontSize: '12px',
+                                overflowWrap: 'anywhere',
                                 fontWeight: 700,
                                 color:
                                   formatted.variant === 'success'
@@ -352,6 +353,7 @@ export const WeeklyJournalTable: React.FC<WeeklyJournalTableProps> = ({
                             <span
                               style={{
                                 fontSize: '12px',
+                                overflowWrap: 'anywhere',
                                 fontWeight: 700,
                                 color:
                                   formatted.variant === 'success'

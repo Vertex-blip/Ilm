@@ -72,116 +72,61 @@ export interface FormattedEntry {
   pageCount: number;
 }
 
-/**
- * Parses and formats a progress entry into human-readable texts matching Medrese journal conventions.
- */
+export function getSurahTitle(surah: number): string {
+  const name = SURAHS.find((s) => s.number === surah)?.nameKz;
+  return name ? `${name.replace(/^Әл-/, '')} сүресі` : `${surah}-сүре`;
+}
+
+/** Formats the submitted pages or surah; credited amounts come from the backend. */
 export function formatJournalEntry(entry?: ProgressView | null): FormattedEntry {
   if (!entry) {
-    return {
-      pagesText: '—',
-      countText: '',
-      statusText: 'Тапсырылмады',
-      shortText: '—',
-      variant: 'empty',
-      pageCount: 0,
-    };
+    return { pagesText: '—', countText: '', statusText: 'Тапсырылмады', shortText: '—', variant: 'empty', pageCount: 0 };
   }
 
   const note = (entry.note || '').trim().toLowerCase();
+  const pages = entry.pages ?? (entry.pageFrom && entry.pageTo
+    ? Array.from({ length: entry.pageTo - entry.pageFrom + 1 }, (_, index) => entry.pageFrom! + index)
+    : []);
+  const pageNumbers = pages.join(',');
+  const surahText = entry.wholeSurah ? getSurahTitle(entry.surah) : '';
+  const subject = surahText || pageNumbers;
+  const halfNote = note.includes('0.5') || note.includes('жарты');
+  // Legacy responses remain readable while a deployment is updating.
+  const legacyCount = pages.length ? (halfNote ? 0.5 : pages.length) : 1;
+  const count = entry.pageCount ?? legacyCount;
+  const submittedCount = entry.submittedPageCount ?? count;
+  const hasFraction = subject && submittedCount > 0 && !Number.isInteger(submittedCount);
+  const shortText = hasFraction ? `${subject} (${submittedCount})` : subject;
 
-  // If marked as not submitted
   if (note === '-' || note === '—' || note === 'тапсырмады') {
+    return { pagesText: 'Тапсырмады', countText: '—', statusText: 'Тапсырмады (-)', shortText: '—', variant: 'muted', pageCount: 0 };
+  }
+  if (note.startsWith('қайт')) {
     return {
-      pagesText: 'Тапсырмады',
-      countText: '—',
-      statusText: 'Тапсырмады (-)',
-      shortText: '—',
-      variant: 'muted',
-      pageCount: 0,
+      pagesText: subject || 'Қайталауға қалды', countText: 'қайт.', statusText: 'Қайталауға қалды (қайт.)',
+      shortText: shortText ? `қайт. (${shortText})` : 'қайт.', variant: 'warning', pageCount: entry.pageCount ?? 0,
+    };
+  }
+  if (note.includes('нашар')) {
+    return {
+      pagesText: subject || 'Нашар', countText: submittedCount > 0 ? `${submittedCount} бет` : 'нашар', statusText: 'Нашар',
+      shortText: shortText ? `${shortText} (нашар)` : 'нашар', variant: 'danger',
+      pageCount: entry.pageCount ?? (pages.length ? pages.length : 0),
     };
   }
 
-  // If marked as redo (қайт.)
-  if (note === 'қайт.' || note.startsWith('қайт')) {
-    const pText = entry.pageFrom ? `${entry.pageFrom}-бет` : '';
+  const statusText = entry.quality === 'EXCELLENT' ? 'Өте жақсы' : entry.quality === 'GOOD' ? 'Жақсы' : 'Қайталау';
+  const variant: FormattedEntry['variant'] = entry.quality === 'NEEDS_WORK' ? 'warning' : 'success';
+  if (subject) {
     return {
-      pagesText: pText || 'Қайталауға қалды',
-      countText: 'қайт.',
-      statusText: 'Қайталауға қалды (қайт.)',
-      shortText: pText ? `қайт. (${entry.pageFrom})` : 'қайт.',
-      variant: 'warning',
-      pageCount: 0,
+      pagesText: subject, countText: submittedCount > 0 ? `${submittedCount} бет` : '', statusText,
+      shortText, variant, pageCount: count,
     };
   }
 
-  // If marked as poor (нашар)
-  if (note === 'нашар' || note.includes('нашар')) {
-    const pText = entry.pageFrom ? `${entry.pageFrom}-бет` : '';
-    return {
-      pagesText: pText || 'Нашар',
-      countText: 'нашар',
-      statusText: 'Нашар',
-      shortText: pText ? `${entry.pageFrom} (нашар)` : 'нашар',
-      variant: 'danger',
-      pageCount: entry.pageFrom && entry.pageTo ? Math.max(0.5, entry.pageTo - entry.pageFrom + 1) : 0,
-    };
-  }
-
-  const isHalfPage = note.includes('0.5') || note.includes('жарты');
-
-  if (entry.pageFrom && entry.pageTo) {
-    const count = isHalfPage ? 0.5 : entry.pageTo - entry.pageFrom + 1;
-    const isSingle = entry.pageFrom === entry.pageTo;
-
-    let pagesText = '';
-    let shortText = '';
-
-    if (isHalfPage) {
-      pagesText = `${entry.pageFrom}-бет (0.5 бет)`;
-      shortText = `${entry.pageFrom} (0.5)`;
-    } else if (isSingle) {
-      pagesText = `${entry.pageFrom}-бет`;
-      shortText = `${entry.pageFrom}`;
-    } else {
-      pagesText = `${entry.pageFrom}–${entry.pageTo} бет`;
-      shortText = `${entry.pageFrom}–${entry.pageTo}`;
-    }
-
-    const countText = `${count} бет`;
-
-    let statusText = 'Жақсы';
-    let variant: FormattedEntry['variant'] = 'success';
-
-    if (entry.quality === 'EXCELLENT') {
-      statusText = 'Өте жақсы';
-      variant = 'success';
-    } else if (entry.quality === 'GOOD') {
-      statusText = 'Жақсы';
-      variant = 'success';
-    } else if (entry.quality === 'NEEDS_WORK') {
-      statusText = 'Қайталау';
-      variant = 'warning';
-    }
-
-    return {
-      pagesText,
-      countText,
-      statusText,
-      shortText,
-      variant,
-      pageCount: count,
-    };
-  }
-
-  // Fallback for surah/ayah based entry without pages
-  const surahObj = SURAHS.find((s) => s.number === entry.surah);
-  const surahName = surahObj ? surahObj.nameKz : `${entry.surah}-сүре`;
+  const surahName = SURAHS.find((s) => s.number === entry.surah)?.nameKz ?? `${entry.surah}-сүре`;
   return {
-    pagesText: `${surahName}, ${entry.ayahFrom}–${entry.ayahTo} аят`,
-    countText: '',
-    statusText: entry.quality === 'EXCELLENT' ? 'Өте жақсы' : entry.quality === 'GOOD' ? 'Жақсы' : 'Қайталау',
-    shortText: `${surahName.slice(0, 8)}..`,
-    variant: entry.quality === 'NEEDS_WORK' ? 'warning' : 'success',
-    pageCount: 1,
+    pagesText: `${surahName}, ${entry.ayahFrom}–${entry.ayahTo} аят`, countText: '', statusText,
+    shortText: `${surahName}, ${entry.ayahFrom}–${entry.ayahTo}`, variant, pageCount: count,
   };
 }

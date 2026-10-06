@@ -1,6 +1,7 @@
 package kz.medrese.backend.mvp;
 
 import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Map;
@@ -49,12 +50,22 @@ final class ApiDtos {
     record RoleChange(@NotNull Role role) { }
     record LessonInput(@NotNull LessonStatus status, @Size(max = 2000) String teacherNote) { }
     record ProgressInput(@NotNull LocalDate date, @Min(1) @Max(114) int surah,
-                         @Min(1) int ayahFrom, @Min(1) int ayahTo,
+                         int ayahFrom, int ayahTo,
                          @Min(1) @Max(604) Integer pageFrom,
                          @Min(1) @Max(604) Integer pageTo,
                          @Min(1) @Max(30) Integer juz,
                          @NotNull ProgressType type, @NotNull ProgressQuality quality,
-                         @Size(max = 2000) String note) { }
+                         @Size(max = 2000) String note,
+                         @Size(min = 1, max = 604) List<@NotNull @Min(1) @Max(604) Integer> pages,
+                         @DecimalMin("0.5") @DecimalMax("604") BigDecimal pageCount,
+                         boolean wholeSurah) {
+        ProgressInput(LocalDate date, int surah, int ayahFrom, int ayahTo,
+                      Integer pageFrom, Integer pageTo, Integer juz,
+                      ProgressType type, ProgressQuality quality, String note) {
+            this(date, surah, ayahFrom, ayahTo, pageFrom, pageTo, juz, type, quality, note,
+                    null, null, false);
+        }
+    }
     record NoteInput(@NotBlank @Size(max = 4000) String text) { }
     record TaskInput(@NotNull ProgressType type,
                      @Min(1) @Max(604) int pageFrom, @Min(1) @Max(604) int pageTo,
@@ -73,7 +84,8 @@ final class ApiDtos {
                         int ayahTo, Integer pageFrom, Integer pageTo, Integer juz,
                         ProgressType type, ProgressQuality quality,
                         String note, Long recordedBy, Instant createdAt, Instant updatedAt,
-                        double weeklyPageCount) { }
+                        double weeklyPageCount, List<Integer> pages, double pageCount,
+                        boolean wholeSurah, BigDecimal submittedPageCount) { }
     record NoteView(Long id, Long studentId, Long authorId, String text, Instant createdAt) { }
     record TaskView(Long id, Long studentId, ProgressType type, int pageFrom, int pageTo,
                     LocalDate dueDate, String note, boolean completed, Long assignedBy,

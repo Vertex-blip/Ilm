@@ -1,8 +1,12 @@
 package kz.medrese.backend.mvp;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -282,22 +286,70 @@ class LearningService {
 
     private static void validateProgress(ApiDtos.ProgressInput input) {
         validateDate(input.date());
-        if (input.ayahFrom() > input.ayahTo() || input.ayahTo() > 286) {
+        QuranSurahs.ayahCount(input.surah());
+        if (input.type() == null || input.quality() == null) {
+            throw ApiFailure.invalid("Progress type and quality are required");
+        }
+        if (input.juz() != null && (input.juz() < 1 || input.juz() > 30)) {
+            throw ApiFailure.invalid("Invalid juz");
+        }
+        if (!input.wholeSurah() && (input.ayahFrom() < 1 || input.ayahFrom() > input.ayahTo()
+                || input.ayahTo() > 286)) {
             throw ApiFailure.invalid("Invalid ayah range");
         }
         if ((input.pageFrom() == null) != (input.pageTo() == null) ||
-                (input.pageFrom() != null && input.pageFrom() > input.pageTo())) {
+                (input.pageFrom() != null && (input.pageFrom() < 1 || input.pageTo() > 604
+                        || input.pageFrom() > input.pageTo()))) {
             throw ApiFailure.invalid("Invalid page range");
+        }
+        if (input.wholeSurah() && (input.pages() != null || input.pageFrom() != null
+                || input.pageTo() != null || input.juz() != null)) {
+            throw ApiFailure.invalid("Whole surah must not include pages or juz");
+        }
+        if (input.pages() != null) {
+            if (input.pages().isEmpty() || input.pages().size() > 604
+                    || input.pages().stream().anyMatch(page -> page == null || page < 1 || page > 604)
+                    || new HashSet<>(input.pages()).size() != input.pages().size()) {
+                throw ApiFailure.invalid("Pages must be unique numbers between 1 and 604");
+            }
+            if (input.pageFrom() != null || input.pageTo() != null) {
+                throw ApiFailure.invalid("Use page numbers or a page range");
+            }
+        }
+        if (input.pageCount() != null) {
+            BigDecimal count = input.pageCount();
+            if (count.compareTo(new BigDecimal("0.5")) < 0
+                    || count.compareTo(BigDecimal.valueOf(604)) > 0
+                    || count.remainder(new BigDecimal("0.5")).signum() != 0) {
+                throw ApiFailure.invalid("Page count must be between 0.5 and 604 in half-page steps");
+            }
+            if (!input.wholeSurah()) {
+                int pageNumbers = input.pages() != null ? input.pages().size()
+                        : input.pageFrom() != null ? input.pageTo() - input.pageFrom() + 1 : 0;
+                if (count.setScale(0, RoundingMode.CEILING).intValueExact() != pageNumbers) {
+                    throw ApiFailure.invalid("Page count must match the submitted page numbers");
+                }
+            }
         }
     }
 
     private static void copyProgress(ApiDtos.ProgressInput input, QuranProgress entry) {
         entry.date = input.date();
         entry.surah = input.surah();
-        entry.ayahFrom = input.ayahFrom();
-        entry.ayahTo = input.ayahTo();
-        entry.pageFrom = input.pageFrom();
-        entry.pageTo = input.pageTo();
+        entry.ayahFrom = input.wholeSurah() ? 1 : input.ayahFrom();
+        entry.ayahTo = input.wholeSurah() ? QuranSurahs.ayahCount(input.surah()) : input.ayahTo();
+        if (input.pages() == null) {
+            entry.pageFrom = input.pageFrom();
+            entry.pageTo = input.pageTo();
+        } else {
+            entry.pageFrom = input.pages().stream().mapToInt(Integer::intValue).min().orElseThrow();
+            entry.pageTo = input.pages().stream().mapToInt(Integer::intValue).max().orElseThrow();
+        }
+        entry.pageNumbers = input.pages() == null ? null
+                : input.pages().stream().map(String::valueOf).collect(Collectors.joining(","));
+        entry.submittedPageCount = input.pageCount() != null ? input.pageCount()
+                : input.pages() != null ? BigDecimal.valueOf(input.pages().size()) : null;
+        entry.wholeSurah = input.wholeSurah();
         entry.juz = input.juz();
         entry.type = input.type();
         entry.quality = input.quality();
@@ -309,21 +361,30 @@ class LearningService {
                 lesson.teacherNote, lesson.recordedBy, lesson.createdAt, lesson.updatedAt);
     }
 
-    private static ApiDtos.ProgressView progressView(QuranProgress entry) {
+    static ApiDtos.ProgressView progressView(QuranProgress entry) {
         return new ApiDtos.ProgressView(entry.id, entry.studentId, entry.date, entry.surah,
                 entry.ayahFrom, entry.ayahTo, entry.pageFrom, entry.pageTo, entry.juz,
                 entry.type, entry.quality, entry.note,
-                entry.recordedBy, entry.createdAt, entry.updatedAt, weeklyPageCount(entry));
+                entry.recordedBy, entry.createdAt, entry.updatedAt, weeklyPageCount(entry),
+                pageNumbers(entry), pageCount(entry), entry.wholeSurah, entry.submittedPageCount);
     }
 
     private static double weeklyPageCount(QuranProgress entry) {
         // Saturday records the recitation of the week's lessons, not additional lessons.
         DayOfWeek day = entry.date.getDayOfWeek();
         if (day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY) return 0;
+        return pageCount(entry);
+    }
 
+    private static double pageCount(QuranProgress entry) {
         String note = entry.note == null ? "" : entry.note.trim().toLowerCase(Locale.ROOT);
         if (note.equals("-") || note.equals("—") || note.equals("тапсырмады")
                 || note.startsWith("қайт")) return 0;
+
+        // A typed amount is independent of incidental numbers in a teacher's note.
+        if (entry.submittedPageCount != null) return entry.submittedPageCount.doubleValue();
+        if (entry.wholeSurah) return 0;
+        if (entry.pageNumbers != null) return pageNumbers(entry).size();
 
         boolean hasPages = entry.pageFrom != null && entry.pageTo != null;
         if (note.contains("нашар")) {
@@ -332,6 +393,11 @@ class LearningService {
         if (!hasPages) return 1;
         return note.contains("0.5") || note.contains("жарты")
                 ? 0.5 : entry.pageTo - entry.pageFrom + 1;
+    }
+
+    private static List<Integer> pageNumbers(QuranProgress entry) {
+        return entry.pageNumbers == null ? null
+                : Arrays.stream(entry.pageNumbers.split(",")).map(Integer::valueOf).toList();
     }
 
     private static ApiDtos.NoteView noteView(TeacherNote note) {

@@ -427,7 +427,17 @@ class AiToolRegistry {
     private Map<String, Object> planMap(StudyPlan p) { return Map.of("planId", p.id, "studentId", p.studentId, "type", p.type,
             "pageFrom", p.pageFrom, "pageTo", p.pageTo, "startDate", p.startDate, "deadline", p.deadline,
             "restDays", p.restDays, "status", p.status); }
-    private Map<String, Object> progressMap(QuranProgress p) { Map<String,Object> m=new LinkedHashMap<>(); m.put("date",p.date);m.put("type",p.type);m.put("quality",p.quality);m.put("pageFrom",p.pageFrom);m.put("pageTo",p.pageTo);m.put("juz",p.juz);return m; }
+    private Map<String, Object> progressMap(QuranProgress p) {
+        ApiDtos.ProgressView view = LearningService.progressView(p);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("date", p.date); result.put("type", p.type); result.put("quality", p.quality);
+        result.put("pageFrom", p.pageFrom); result.put("pageTo", p.pageTo); result.put("juz", p.juz);
+        result.put("surah", p.surah); result.put("ayahFrom", p.ayahFrom); result.put("ayahTo", p.ayahTo);
+        result.put("pages", view.pages()); result.put("pageCount", view.pageCount());
+        result.put("wholeSurah", view.wholeSurah()); result.put("submittedPageCount", view.submittedPageCount());
+        result.put("weeklyPageCount", view.weeklyPageCount());
+        return result;
+    }
     private Map<String, Object> lessonMap(DailyLesson l) { return Map.of("date", l.date, "status", l.status); }
     private Map<String, Object> taskMap(StudentTask t) { return Map.of("taskId",t.id,"studentId",t.studentId,"type",t.type,"pageFrom",t.pageFrom,"pageTo",t.pageTo,"dueDate",t.dueDate,"completed",t.completed); }
     private void record(long actor, String request, String tool, String status, String summary) {

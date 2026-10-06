@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal } from '../common/Modal';
-import { SURAHS } from '../../data/surahs';
+import { ProgressEntryFields } from './ProgressEntryFields';
+import { buildProgressEntryContent, buildProgressEntryNote, createProgressEntryDraft, getEditableProgressNote } from './progressEntryDraft';
 import type { ProgressInputPayload, ProgressType, ProgressQuality } from '../../types/api';
 import { learningApi } from '../../api/learning';
 
@@ -24,57 +25,43 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
   entry,
 }) => {
   const [date, setDate] = useState(() => entry?.date || initialDate || new Date().toISOString().split('T')[0]);
-  const [surah, setSurah] = useState<number>(entry?.surah || 1);
-  const [ayahFrom, setAyahFrom] = useState<number>(entry?.ayahFrom || 1);
-  const [ayahTo, setAyahTo] = useState<number>(entry?.ayahTo || 7);
-  const [juz, setJuz] = useState<string>(entry?.juz?.toString() || '');
-  const [pageFrom, setPageFrom] = useState<number>(entry?.pageFrom || 1);
-  const [pageTo, setPageTo] = useState<number>(entry?.pageTo || 1);
+  const [contentDraft, setContentDraft] = useState(() => createProgressEntryDraft(entry));
   const [type, setType] = useState<ProgressType>(entry?.type || initialType);
   const [quality, setQuality] = useState<ProgressQuality>(entry?.quality || 'EXCELLENT');
-  const [note, setNote] = useState(entry?.note || '');
+  const [note, setNote] = useState(() => getEditableProgressNote(entry));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // When surah changes, adjust default ayahTo to surah's total ayahs
-  const handleSurahChange = (surahNum: number) => {
-    setSurah(surahNum);
-    const found = SURAHS.find((s) => s.number === surahNum);
-    if (found) {
-      setAyahFrom(1);
-      setAyahTo(found.ayahCount);
-    }
-  };
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active || !isOpen) return;
+      setDate(entry?.date || initialDate || new Date().toISOString().split('T')[0]);
+      setContentDraft(createProgressEntryDraft(entry));
+      setType(entry?.type || initialType);
+      setQuality(entry?.quality || 'EXCELLENT');
+      setNote(getEditableProgressNote(entry));
+      setError(null);
+    });
+    return () => { active = false; };
+  }, [entry, initialDate, initialType, isOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    if (ayahFrom < 1 || ayahTo < ayahFrom) {
-      setError('Аят аралығы қате: бастапқы аят соңғы аяттан аспауы керек');
-      return;
-    }
-
-    if (ayahTo > 286) {
-      setError('Аят нөмірі 286-дан аспауы керек');
-      return;
-    }
-    if (pageFrom < 1 || pageTo > 604 || pageFrom > pageTo) {
-      setError('Бет аралығы 1–604 аралығында дұрыс көрсетілуі керек');
+    const parsedContent = buildProgressEntryContent(contentDraft);
+    if (!parsedContent.content) {
+      setError(parsedContent.error);
       return;
     }
 
     const payload: ProgressInputPayload = {
       date,
-      surah,
-      ayahFrom,
-      ayahTo,
-      pageFrom,
-      pageTo,
-      juz: juz ? parseInt(juz, 10) : null,
+      ...parsedContent.content,
       type,
       quality,
-      note: note.trim() || null,
+      note: buildProgressEntryNote(contentDraft, note),
     };
 
     setIsSubmitting(true);
@@ -95,6 +82,7 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
     <Modal isOpen={isOpen} onClose={onClose} title={entry ? 'Күндік жазбаны өзгерту' : 'Күндік тапсырманы жазу'}>
       {error && (
         <div
+          role="alert"
           style={{
             padding: '8px 12px',
             backgroundColor: 'var(--color-status-absent-bg)',
@@ -122,80 +110,7 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
           />
         </div>
 
-        {/* Surah */}
-        <div className="form-group">
-          <label className="form-label">Сүре</label>
-          <select
-            className="form-input"
-            value={surah}
-            onChange={(e) => handleSurahChange(Number(e.target.value))}
-            style={{ cursor: 'pointer' }}
-          >
-            {SURAHS.map((s) => (
-              <option key={s.number} value={s.number}>
-                {s.number}. {s.nameKz} ({s.nameAr}) — {s.ayahCount} аят
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Ayah from / to */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-          <div className="form-group">
-            <label className="form-label">Бастапқы аят</label>
-            <input
-              type="number"
-              className="form-input"
-              min={1}
-              max={286}
-              value={ayahFrom}
-              onFocus={(e) => e.currentTarget.select()}
-              onChange={(e) => setAyahFrom(Number(e.target.value))}
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Соңғы аят</label>
-            <input
-              type="number"
-              className="form-input"
-              min={1}
-              max={286}
-              value={ayahTo}
-              onFocus={(e) => e.currentTarget.select()}
-              onChange={(e) => setAyahTo(Number(e.target.value))}
-              required
-            />
-          </div>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-          <div className="form-group">
-            <label className="form-label">Қай беттен</label>
-            <input type="number" className="form-input" min={1} max={604} value={pageFrom}
-              onFocus={(e) => e.currentTarget.select()} onChange={(e) => setPageFrom(Number(e.target.value))} required />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Қай бетке дейін</label>
-            <input type="number" className="form-input" min={1} max={604} value={pageTo}
-              onFocus={(e) => e.currentTarget.select()} onChange={(e) => setPageTo(Number(e.target.value))} required />
-          </div>
-        </div>
-
-        {/* Juz (Optional) */}
-        <div className="form-group">
-          <label className="form-label">Пара (Жүз, міндетті емес)</label>
-          <input
-            type="number"
-            className="form-input"
-            min={1}
-            max={30}
-            placeholder="1–30 аралығында"
-            value={juz}
-            onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => setJuz(e.target.value)}
-          />
-        </div>
+        <ProgressEntryFields value={contentDraft} onChange={setContentDraft} onError={setError} />
 
         {/* Type: New or Revision */}
         <div className="form-group">

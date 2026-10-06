@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Modal } from '../common/Modal';
 import { useLanguage } from '../../context/useLanguage';
 import { learningApi } from '../../api/learning';
-import { getSurahForPage, getPageJuz, getJuzPageRange } from '../../data/quranPages';
-import { SURAHS } from '../../data/surahs';
+import { ProgressEntryFields } from './ProgressEntryFields';
+import { buildProgressEntryContent, buildProgressEntryNote, createProgressEntryDraft, getEditableProgressNote } from './progressEntryDraft';
 import type { StudentView, ProgressView, ProgressType, ProgressQuality, ProgressInputPayload } from '../../types/api';
 import { IconCheck, IconTrash } from '../common/Icons';
 import { groupLabel } from '../../utils/groupLabels';
@@ -30,9 +30,7 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
   const { language } = useLanguage();
 
   const [type, setType] = useState<ProgressType>(initialType);
-  const [pageFrom, setPageFrom] = useState<string>('');
-  const [pageTo, setPageTo] = useState<string>('');
-  const [isHalfPage, setIsHalfPage] = useState<boolean>(false);
+  const [contentDraft, setContentDraft] = useState(() => createProgressEntryDraft(entry));
   const [quality, setQuality] = useState<ProgressQuality>('GOOD');
   const [resultStatus, setResultStatus] = useState<'PASSED' | 'REDO' | 'POOR' | 'UNSUBMITTED'>('PASSED');
   const [note, setNote] = useState<string>('');
@@ -46,16 +44,15 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
     if (!active) return;
     if (entry) {
       setType(entry.type);
-      setPageFrom(entry.pageFrom ? String(entry.pageFrom) : '');
-      setPageTo(entry.pageTo ? String(entry.pageTo) : '');
+      setContentDraft(createProgressEntryDraft(entry));
       const rawNote = entry.note || '';
-      setIsHalfPage(rawNote.includes('0.5') || rawNote.includes('жарты'));
+      const normalizedNote = rawNote.trim().toLowerCase();
 
-      if (rawNote === '-' || rawNote === '—' || rawNote === 'тапсырмады') {
+      if (normalizedNote === '-' || normalizedNote === '—' || normalizedNote === 'тапсырмады') {
         setResultStatus('UNSUBMITTED');
-      } else if (rawNote.includes('қайт')) {
+      } else if (normalizedNote.startsWith('қайт')) {
         setResultStatus('REDO');
-      } else if (rawNote.includes('нашар')) {
+      } else if (normalizedNote.includes('нашар')) {
         setResultStatus('POOR');
       } else {
         setResultStatus('PASSED');
@@ -63,19 +60,14 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
 
       setQuality(entry.quality);
       // Clean up special tokens from visible note
-      const cleaned = rawNote
-        .replace(/0\.5\s*бет\.?/gi, '')
-        .replace(/жарты\s*бет\.?/gi, '')
-        .replace(/^-\s*$/g, '')
-        .replace(/^қайт\.?\s*$/gi, '')
-        .replace(/^нашар\s*$/gi, '')
+      const cleaned = getEditableProgressNote(entry)
+        .replace(/^(?:-|—|тапсырмады)\s*$/gi, '')
+        .replace(/^(?:қайт\.?|нашар)(?:\s*\.\s*|\s+|$)/gi, '')
         .trim();
       setNote(cleaned);
     } else {
       setType(initialType);
-      setPageFrom('');
-      setPageTo('');
-      setIsHalfPage(false);
+      setContentDraft(createProgressEntryDraft());
       setQuality('GOOD');
       setResultStatus('PASSED');
       setNote('');
@@ -85,52 +77,12 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
     return () => { active = false; };
   }, [entry, initialType, isOpen]);
 
-  // Fast preset handler (e.g. +1 бет, +2 бет, +5 бет, +10 бет)
-  const applyPresetCount = (count: number) => {
-    const from = parseInt(pageFrom, 10) || 1;
-    if (count === 0.5) {
-      setPageTo(String(from));
-      setIsHalfPage(true);
-    } else {
-      setIsHalfPage(false);
-      const to = Math.min(604, from + count - 1);
-      setPageTo(String(to));
-    }
-  };
-
-  // Quick Juz (Пара) selection
-  const handleJuzSelect = (juzNum: number) => {
-    if (juzNum >= 1 && juzNum <= 30) {
-      const range = getJuzPageRange(juzNum);
-      setPageFrom(String(range.pageFrom));
-      setPageTo(String(range.pageTo));
-      setIsHalfPage(false);
-    }
-  };
-
   // Formatted date string
   const formattedDate = new Intl.DateTimeFormat(language === 'kk' ? 'kk-KZ' : 'ru-RU', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   }).format(new Date(`${date}T00:00:00Z`));
-
-  // Compute live preview
-  const numFrom = parseInt(pageFrom, 10);
-  const numTo = parseInt(pageTo, 10);
-  const isValidRange = !isNaN(numFrom) && !isNaN(numTo) && numFrom >= 1 && numTo <= 604 && numFrom <= numTo;
-
-  let computedPageCount = 0;
-  let computedJuz = 0;
-  let surahName = '';
-
-  if (isValidRange) {
-    computedPageCount = isHalfPage ? 0.5 : numTo - numFrom + 1;
-    computedJuz = getPageJuz(numFrom);
-    const surahId = getSurahForPage(numFrom);
-    const surahObj = SURAHS.find((s) => s.number === surahId);
-    surahName = surahObj ? surahObj.nameKz : `${surahId}-сүре`;
-  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,6 +98,8 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
         ayahTo: 7,
         pageFrom: null,
         pageTo: null,
+        pageCount: null,
+        wholeSurah: false,
         juz: null,
         quality: 'NEEDS_WORK',
         note: '-',
@@ -168,16 +122,14 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
       return;
     }
 
-    if (!isValidRange) {
-      setError('Бет нөмірлерін 1–604 аралығында дұрыс енгізіңіз');
+    const parsedContent = buildProgressEntryContent(contentDraft);
+    if (!parsedContent.content) {
+      setError(parsedContent.error);
       return;
     }
 
     // Build the final note string preserving special markings
     const noteParts: string[] = [];
-    if (isHalfPage) {
-      noteParts.push('0.5 бет');
-    }
     if (resultStatus === 'REDO') {
       noteParts.push('қайт.');
     } else if (resultStatus === 'POOR') {
@@ -192,20 +144,12 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
         ? 'NEEDS_WORK'
         : quality;
 
-    const surahNum = getSurahForPage(numFrom);
-    const surahObj = SURAHS.find((s) => s.number === surahNum);
-
     const payload: ProgressInputPayload = {
       date,
       type,
-      surah: surahNum,
-      ayahFrom: 1,
-      ayahTo: surahObj ? surahObj.ayahCount : 1,
-      pageFrom: numFrom,
-      pageTo: numTo,
-      juz: computedJuz,
+      ...parsedContent.content,
       quality: finalQuality,
-      note: noteParts.length > 0 ? noteParts.join('. ') : null,
+      note: buildProgressEntryNote(contentDraft, noteParts.join('. ')),
     };
 
     setIsSubmitting(true);
@@ -267,6 +211,7 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
 
       {error && (
         <div
+          role="alert"
           style={{
             padding: '8px 12px',
             backgroundColor: 'var(--color-status-absent-bg)',
@@ -403,157 +348,10 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
           </div>
         </div>
 
-        {/* If Not Unsubmitted, Show Page Inputs */}
+        {/* Submitted content and quality */}
         {resultStatus !== 'UNSUBMITTED' && (
           <>
-            {/* Page Range Inputs */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '8px' }}>
-              <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label" style={{ fontSize: '13px', fontWeight: 600 }}>
-                  Қай беттен:
-                </label>
-                <input
-                  type="number"
-                  className="form-input"
-                  min={1}
-                  max={604}
-                  placeholder="Мәселен, 421"
-                  value={pageFrom}
-                  onFocus={(e) => e.currentTarget.select()}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setPageFrom(val);
-                    if (!pageTo || pageTo === pageFrom) {
-                      setPageTo(val);
-                    }
-                  }}
-                  required
-                  style={{ fontSize: '15px', fontWeight: 600 }}
-                />
-              </div>
-
-              <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label" style={{ fontSize: '13px', fontWeight: 600 }}>
-                  Қай бетке дейін:
-                </label>
-                <input
-                  type="number"
-                  className="form-input"
-                  min={1}
-                  max={604}
-                  placeholder="Мәселен, 421 не 561"
-                  value={pageTo}
-                  onFocus={(e) => e.currentTarget.select()}
-                  onChange={(e) => setPageTo(e.target.value)}
-                  required
-                  style={{ fontSize: '15px', fontWeight: 600 }}
-                />
-              </div>
-            </div>
-
-            {/* Half page toggle */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                marginBottom: '12px',
-                cursor: 'pointer',
-              }}
-              onClick={() => setIsHalfPage(!isHalfPage)}
-            >
-              <input
-                type="checkbox"
-                id="halfPageCheck"
-                checked={isHalfPage}
-                onChange={(e) => setIsHalfPage(e.target.checked)}
-                style={{ cursor: 'pointer', width: '16px', height: '16px' }}
-              />
-              <label htmlFor="halfPageCheck" style={{ fontSize: '13.5px', fontWeight: 500, cursor: 'pointer' }}>
-                Жарты бет (0.5 бет тапсырды)
-              </label>
-            </div>
-
-            {/* Quick Count Presets */}
-            <div style={{ marginBottom: '14px' }}>
-              <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginBottom: '6px' }}>
-                Жылдам бет көлемін таңдау:
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                {[
-                  { label: '0.5 бет', count: 0.5 },
-                  { label: '1 бет', count: 1 },
-                  { label: '2 бет', count: 2 },
-                  { label: '5 бет', count: 5 },
-                  { label: '10 бет', count: 10 },
-                  { label: '20 бет (1 пара)', count: 20 },
-                ].map((preset) => (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => applyPresetCount(preset.count)}
-                    style={{
-                      padding: '5px 9px',
-                      fontSize: '12px',
-                      borderRadius: 'var(--radius-sm)',
-                      border: '1px solid var(--color-border)',
-                      backgroundColor: 'var(--color-surface-subtle)',
-                      cursor: 'pointer',
-                      color: 'var(--color-text-primary)',
-                    }}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Juz Quick Selector */}
-            <div style={{ marginBottom: '14px' }}>
-              <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginBottom: '4px' }}>
-                Пара бойынша белгілеу (қажет болса):
-              </div>
-              <select
-                className="form-input"
-                value={computedJuz || ''}
-                onChange={(e) => handleJuzSelect(Number(e.target.value))}
-                style={{ fontSize: '13px', padding: '6px 10px', cursor: 'pointer' }}
-              >
-                <option value="">— Паранды таңдаңыз (1–30) —</option>
-                {Array.from({ length: 30 }, (_, i) => i + 1).map((juz) => {
-                  const range = getJuzPageRange(juz);
-                  return (
-                    <option key={juz} value={juz}>
-                      {juz}-пара ({range.pageFrom}–{range.pageTo} беттер)
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-
-            {/* Live Preview Information Badge */}
-            {isValidRange && (
-              <div
-                style={{
-                  padding: '10px 14px',
-                  backgroundColor: 'var(--color-primary-light)',
-                  color: 'var(--color-primary)',
-                  borderRadius: 'var(--radius-md)',
-                  fontSize: '13px',
-                  marginBottom: '14px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <div>
-                  <strong>{computedPageCount} бет</strong> ({numFrom}–{numTo})
-                </div>
-                <div style={{ opacity: 0.9 }}>
-                  {computedJuz}-пара · {surahName}
-                </div>
-              </div>
-            )}
+            <ProgressEntryFields value={contentDraft} onChange={setContentDraft} onError={setError} />
 
             {/* Specific Quality (If Passed) */}
             {resultStatus === 'PASSED' && (

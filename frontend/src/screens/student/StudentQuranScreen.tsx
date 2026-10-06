@@ -5,7 +5,6 @@ import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { learningApi } from '../../api/learning';
 import type { ProgressView } from '../../types/api';
-import { formatSurahName } from '../../data/surahs';
 import { formatJournalEntry } from '../../data/quranPages';
 import { IconBook } from '../../components/common/Icons';
 
@@ -214,9 +213,7 @@ export const StudentQuranScreen: React.FC = () => {
                     }}
                   >
                     {isHifz ? '📖 ' : '🔄 '}
-                    {entry.pageFrom
-                      ? `${formatted.pagesText}${formatted.countText ? ` (${formatted.countText})` : ''}`
-                      : `${formatSurahName(entry.surah)} (${entry.ayahFrom}–${entry.ayahTo} ${t.ayahUnit})`}
+                    {formatted.pagesText}{formatted.countText ? ` (${formatted.countText})` : ''}
                   </div>
 
                   <div
