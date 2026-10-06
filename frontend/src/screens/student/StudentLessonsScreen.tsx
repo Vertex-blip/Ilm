@@ -7,9 +7,10 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { learningApi } from '../../api/learning';
 import type { LessonView } from '../../types/api';
 import { IconCalendar } from '../../components/common/Icons';
+import { formatDate } from '../../utils/dates';
 
 export const StudentLessonsScreen: React.FC = () => {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
 
   const [lessons, setLessons] = useState<LessonView[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -37,19 +38,6 @@ export const StudentLessonsScreen: React.FC = () => {
       mounted = false;
     };
   }, [t.lessonsLoadError]);
-
-  const formatDate = (dateStr: string) => {
-    try {
-      const d = new Date(dateStr);
-      return new Intl.DateTimeFormat(language === 'kk' ? 'kk-KZ' : 'ru-RU', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }).format(d);
-    } catch {
-      return dateStr;
-    }
-  };
 
   return (
     <div style={{ paddingBottom: '32px' }}>

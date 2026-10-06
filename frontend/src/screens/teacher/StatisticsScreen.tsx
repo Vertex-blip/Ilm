@@ -5,6 +5,7 @@ import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { statsApi, type StaffStatistics } from '../../api/stats';
 import type { LessonStatus } from '../../types/api';
+import { formatDate } from '../../utils/dates';
 import '../../styles/statistics.css';
 
 export const StatisticsScreen: React.FC = () => {
@@ -31,7 +32,7 @@ export const StatisticsScreen: React.FC = () => {
     { key: 'NOT_COMPLETED', label: t.notCompleted, color: 'var(--color-status-not-completed)' },
     { key: 'ABSENT', label: t.absent, color: 'var(--color-status-absent)' },
   ];
-  const dateLabel = (date: string) => new Intl.DateTimeFormat(kk ? 'kk-KZ' : 'ru-RU', { day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00`));
+  const dateLabel = (date: string) => formatDate(date).slice(0, 5);
   const maximum = Math.max(1, ...(metrics?.daily.map(day => day.total) ?? []));
 
   return <div>

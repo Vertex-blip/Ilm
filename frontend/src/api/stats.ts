@@ -1,4 +1,4 @@
-import { request } from './client';
+import { getCachedData } from './readCache';
 import type { StaffSummary, OwnSummary } from '../types/api';
 
 export interface StatisticsPeriod {
@@ -18,14 +18,10 @@ export interface StaffStatistics extends StaffSummary {
 
 export const statsApi = {
   getStaffSummary: async (): Promise<StaffStatistics> => {
-    return request<StaffStatistics>('/api/stats', {
-      method: 'GET',
-    });
+    return getCachedData<StaffStatistics>('/api/stats');
   },
 
   getOwnSummary: async (): Promise<OwnSummary> => {
-    return request<OwnSummary>('/api/stats/me', {
-      method: 'GET',
-    });
+    return getCachedData<OwnSummary>('/api/stats/me');
   },
 };

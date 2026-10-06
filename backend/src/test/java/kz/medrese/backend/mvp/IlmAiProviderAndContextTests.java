@@ -307,7 +307,7 @@ class IlmAiProviderAndContextTests {
     @Test
     @DisplayName("N. LearningService returns empty list on future dates instead of HTTP 400, filters by teacher groups")
     void scenarioN_futureDateHandling() {
-        LearningService learning = new LearningService(auth, studentService, users, lessons, progress, notes, tasks, teacherGroups, profiles, audit);
+        LearningService learning = new LearningService(auth, studentService, users, lessons, progress, notes, tasks, audit);
 
         LocalDate futureDate = LocalDate.now(LearningService.SCHOOL_ZONE).plusDays(2);
         List<ApiDtos.LessonView> lessonsFuture = learning.lessonsByDate(futureDate);

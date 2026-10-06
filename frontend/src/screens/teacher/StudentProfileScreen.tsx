@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../../context/useAuth';
 import { useLanguage } from '../../context/useLanguage';
 import { Header } from '../../components/common/Header';
@@ -13,8 +13,10 @@ import { StudentPhotoModal } from '../../components/forms/StudentPhotoModal';
 import { AssignTaskModal } from '../../components/forms/AssignTaskModal';
 import { studentApi } from '../../api/students';
 import { learningApi } from '../../api/learning';
+import { isSessionOrAbortError } from '../../api/sessionManager';
 import { formatJournalEntry } from '../../data/quranPages';
 import { groupLabel } from '../../utils/groupLabels';
+import { formatDate } from '../../utils/dates';
 import type {
   StudentView,
   LessonView,
@@ -39,7 +41,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
   onBack,
 }) => {
   const { user } = useAuth();
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
 
   const isStaff = user?.role === 'TEACHER' || user?.role === 'ADMIN';
 
@@ -51,6 +53,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
   const [activeTab, setActiveTab] = useState<'general' | 'quran' | 'notes'>('general');
 
   const [isLoading, setIsLoading] = useState(true);
+  const loadId = useRef(0);
   const [error, setError] = useState<string | null>(null);
 
   // Modals
@@ -64,45 +67,60 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
   const [isDeleting, setIsDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
+    const requestId = ++loadId.current;
     setIsLoading(true);
     setError(null);
     try {
-      // Fetch student view
-      const studentData = await studentApi.getStudent(studentId);
-      setStudent(studentData);
-
-      // Fetch lessons and quran progress concurrently
-      const [lessonsData, progressData, tasksData] = await Promise.all([
+      const [studentData, lessonsData, progressData, tasksData, notesData] = await Promise.all([
+        studentApi.getStudent(studentId),
         learningApi.getStudentLessons(studentId),
         learningApi.getStudentQuranProgress(studentId),
         learningApi.getStudentTasks(studentId),
+        isStaff ? learningApi.getStudentNotes(studentId) : Promise.resolve([]),
       ]);
+      if (loadId.current !== requestId) return;
+      setStudent(studentData);
       setLessons(lessonsData);
       setQuranProgress(progressData);
       setTasks(tasksData);
 
-      // Only staff can fetch private teacher notes
-      if (isStaff) {
-        try {
-          const notesData = await learningApi.getStudentNotes(studentId);
-          setNotes(notesData);
-        } catch {
-          // Ignore notes fetch error if unauthorized
-        }
-      }
+      setNotes(notesData);
     } catch (err: unknown) {
+      if (loadId.current !== requestId || isSessionOrAbortError(err)) return;
       const msg = err instanceof Error ? err.message : t.studentLoadError;
       setError(msg);
     } finally {
-      setIsLoading(false);
+      if (loadId.current === requestId) setIsLoading(false);
     }
   }, [studentId, isStaff, t.studentLoadError]);
 
   useEffect(() => {
-    void Promise.resolve().then(loadData);
+    let active = true;
+    void Promise.resolve().then(() => { if (active) return loadData(); });
+    return () => { active = false; loadId.current += 1; };
   }, [loadData]);
 
-  if (isLoading) {
+  const refreshData = async <T,>(fetchData: () => Promise<T>, applyData: (data: T) => void) => {
+    const requestId = loadId.current;
+    setError(null);
+    try {
+      const data = await fetchData();
+      if (loadId.current === requestId) applyData(data);
+    } catch (err) {
+      if (loadId.current !== requestId || isSessionOrAbortError(err)) return;
+      setError(err instanceof Error ? err.message : t.studentLoadError);
+    }
+  };
+
+  const refreshStudent = () => refreshData(() => studentApi.getStudent(studentId), setStudent);
+  const refreshLearning = () => refreshData(
+    () => Promise.all([learningApi.getStudentLessons(studentId), learningApi.getStudentQuranProgress(studentId)]),
+    ([newLessons, newProgress]) => { setLessons(newLessons); setQuranProgress(newProgress); },
+  );
+  const refreshNotes = () => refreshData(() => learningApi.getStudentNotes(studentId), setNotes);
+  const refreshTasks = () => refreshData(() => learningApi.getStudentTasks(studentId), setTasks);
+
+  if (isLoading && student?.id !== studentId) {
     return (
       <div>
         <Header onBack={onBack} title={t.studentProfileTitle} />
@@ -111,10 +129,11 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
     );
   }
 
-  if (!student) {
+  if (!student || student.id !== studentId) {
     return (
       <div>
         <Header onBack={onBack} title={t.studentProfileTitle} />
+        {error && <ErrorBanner message={error} />}
         <div style={{ padding: '24px', textAlign: 'center' }}>
           <p style={{ color: 'var(--color-text-muted)' }}>{t.studentNotFound}</p>
         </div>
@@ -137,19 +156,6 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
     .slice(0, 2)
     .join('')
     .toUpperCase();
-
-  const formatDate = (dateStr: string) => {
-    try {
-      const d = new Date(dateStr);
-      return new Intl.DateTimeFormat(language === 'kk' ? 'kk-KZ' : 'ru-RU', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      }).format(d);
-    } catch {
-      return dateStr;
-    }
-  };
 
   return (
     <div style={{ paddingBottom: '40px' }}>
@@ -859,7 +865,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
           date={selectedProgressEntry ? selectedProgressEntry.date : new Date().toISOString().split('T')[0]}
           initialType={selectedProgressEntry ? selectedProgressEntry.type : 'NEW_MEMORIZATION'}
           entry={selectedProgressEntry}
-          onSuccess={loadData}
+          onSuccess={refreshLearning}
         />
       )}
 
@@ -869,7 +875,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
           onClose={() => setIsAddNoteOpen(false)}
           studentId={student.id}
           studentName={student.fullName}
-          onSuccess={loadData}
+          onSuccess={refreshNotes}
         />
       )}
 
@@ -881,7 +887,7 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
           studentName={student.fullName}
           isPending={student.status === 'PENDING'}
           currentGroup={student.groupCode}
-          onSuccess={loadData}
+          onSuccess={refreshStudent}
         />
       )}
 
@@ -889,14 +895,14 @@ export const StudentProfileScreen: React.FC<StudentProfileScreenProps> = ({
         <EditStudentModal isOpen={isEditStudentOpen} onClose={() => setIsEditStudentOpen(false)}
           studentId={student.id} initialName={student.fullName}
           initialMemorizedJuz={student.memorizedJuz} initialReinforcedJuz={student.reinforcedJuz}
-          initialNeedsRevisionJuz={student.needsRevisionJuz} initialTargetYears={student.targetYears} onSuccess={loadData} />
+          initialNeedsRevisionJuz={student.needsRevisionJuz} initialTargetYears={student.targetYears} onSuccess={refreshStudent} />
       )}
 
-      {isPhotoOpen && <StudentPhotoModal isOpen={isPhotoOpen} onClose={() => setIsPhotoOpen(false)} studentId={student.id} onSuccess={loadData} />}
+      {isPhotoOpen && <StudentPhotoModal isOpen={isPhotoOpen} onClose={() => setIsPhotoOpen(false)} studentId={student.id} onSuccess={refreshStudent} />}
 
       {isAssignTaskOpen && (
         <AssignTaskModal isOpen={isAssignTaskOpen} onClose={() => setIsAssignTaskOpen(false)}
-          studentId={student.id} onSuccess={loadData} />
+          studentId={student.id} onSuccess={refreshTasks} />
       )}
     </div>
   );

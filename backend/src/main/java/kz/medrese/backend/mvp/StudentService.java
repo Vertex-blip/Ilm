@@ -1,11 +1,8 @@
 package kz.medrese.backend.mvp;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.CacheControl;
@@ -62,24 +59,13 @@ class StudentService {
     List<ApiDtos.StudentView> list() {
         User actor = auth.current();
         requireStaff(actor);
-        List<User> studentUsers = users.findByRoleOrderByIdAsc(Role.STUDENT);
-        List<Long> ids = studentUsers.stream().map(user -> user.id).toList();
-        Map<Long, StudentProfile> profileByUser = profiles.findByUserIdIn(ids).stream()
-                .collect(Collectors.toMap(profile -> profile.userId, Function.identity()));
-        Map<Long, String> groupById = groups.findAll().stream()
-                .collect(Collectors.toMap(group -> group.id, group -> group.code));
-        Set<Long> assigned = teacherGroups.findByTeacherId(actor.id).stream()
-                .map(assignment -> assignment.groupId).collect(Collectors.toSet());
-        return studentUsers.stream().filter(student -> {
-            if (actor.role == Role.ADMIN) return true;
-            StudentProfile profile = profileByUser.get(student.id);
-            return profile != null && (assigned.contains(profile.groupId)
-                    || (profile.groupId == null && student.status == AccountStatus.PENDING && !assigned.isEmpty()));
-        }).map(student -> {
-            StudentProfile studentProfile = profileByUser.get(student.id);
-            if (studentProfile == null) throw ApiFailure.missing();
-            String groupCode = studentProfile.groupId == null ? null : groupById.get(studentProfile.groupId);
-            return view(student, studentProfile, groupCode);
+        return profiles.visibleStudents(actor.id, actor.role == Role.ADMIN, Role.STUDENT, AccountStatus.PENDING)
+                .stream().map(student -> {
+            if (student.getProfileId() == null) throw ApiFailure.missing();
+            return new ApiDtos.StudentView(student.getId(), student.getEmail(), student.getFullName(),
+                    student.getStatus(), student.getGroupCode(), student.getMemorizedJuz(),
+                    student.getReinforcedJuz(), student.getNeedsRevisionJuz(), student.getTargetYears(),
+                    student.getHasPhoto(), student.getCreatedAt(), student.getUpdatedAt());
         }).toList();
     }
 

@@ -36,8 +36,8 @@ class StatsService {
         LocalDate weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         LocalDate monthStart = today.withDayOfMonth(1);
         LocalDate first = weekStart.isBefore(monthStart) ? weekStart : monthStart;
-        List<DailyLesson> recent = lessons.findByDateBetween(first, today).stream()
-                .filter(lesson -> ids.contains(lesson.studentId)).toList();
+        List<DailyLesson> recent = ids.isEmpty() ? List.of()
+                : lessons.findByStudentIdInAndDateBetween(ids, first, today);
         Map<String, Long> byGroup = Map.of(
                 "GROUP_1", visible.stream().filter(v -> "GROUP_1".equals(v.groupCode())).count(),
                 "GROUP_2", visible.stream().filter(v -> "GROUP_2".equals(v.groupCode())).count());

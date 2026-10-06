@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal } from '../common/Modal';
 import { ProgressEntryFields } from './ProgressEntryFields';
-import { buildProgressEntryContent, buildProgressEntryNote, createProgressEntryDraft, getEditableProgressNote } from './progressEntryDraft';
+import { buildProgressEntryContent, buildProgressEntryNote, changeDraftType, createProgressEntryDraft, getEditableProgressNote } from './progressEntryDraft';
 import type { ProgressInputPayload, ProgressType, ProgressQuality } from '../../types/api';
 import { learningApi } from '../../api/learning';
 
@@ -25,7 +25,7 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
   entry,
 }) => {
   const [date, setDate] = useState(() => entry?.date || initialDate || new Date().toISOString().split('T')[0]);
-  const [contentDraft, setContentDraft] = useState(() => createProgressEntryDraft(entry));
+  const [contentDraft, setContentDraft] = useState(() => createProgressEntryDraft(entry, entry?.type ?? initialType));
   const [type, setType] = useState<ProgressType>(entry?.type || initialType);
   const [quality, setQuality] = useState<ProgressQuality>(entry?.quality || 'EXCELLENT');
   const [note, setNote] = useState(() => getEditableProgressNote(entry));
@@ -37,7 +37,7 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
     queueMicrotask(() => {
       if (!active || !isOpen) return;
       setDate(entry?.date || initialDate || new Date().toISOString().split('T')[0]);
-      setContentDraft(createProgressEntryDraft(entry));
+      setContentDraft(createProgressEntryDraft(entry, entry?.type ?? initialType));
       setType(entry?.type || initialType);
       setQuality(entry?.quality || 'EXCELLENT');
       setNote(getEditableProgressNote(entry));
@@ -45,6 +45,12 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
     });
     return () => { active = false; };
   }, [entry, initialDate, initialType, isOpen]);
+
+  const changeType = (nextType: ProgressType) => {
+    setType(nextType);
+    setContentDraft((draft) => changeDraftType(draft, nextType));
+    setError(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,15 +116,13 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
           />
         </div>
 
-        <ProgressEntryFields value={contentDraft} onChange={setContentDraft} onError={setError} />
-
         {/* Type: New or Revision */}
         <div className="form-group">
           <label className="form-label">Сабақ түрі</label>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
             <button
               type="button"
-              onClick={() => setType('NEW_MEMORIZATION')}
+              onClick={() => changeType('NEW_MEMORIZATION')}
               className={`btn ${type === 'NEW_MEMORIZATION' ? 'btn-primary' : 'btn-secondary'}`}
               style={{ minHeight: '40px', fontSize: '13.5px' }}
             >
@@ -126,7 +130,7 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setType('REVISION')}
+              onClick={() => changeType('REVISION')}
               className={`btn ${type === 'REVISION' ? 'btn-primary' : 'btn-secondary'}`}
               style={{ minHeight: '40px', fontSize: '13.5px' }}
             >
@@ -134,6 +138,8 @@ export const AddProgressModal: React.FC<AddProgressModalProps> = ({
             </button>
           </div>
         </div>
+
+        <ProgressEntryFields value={contentDraft} type={type} onChange={setContentDraft} onError={setError} />
 
         {/* Quality */}
         <div className="form-group">

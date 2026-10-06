@@ -12,6 +12,7 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -32,12 +33,16 @@ class SecurityConfig {
     @Bean UserDetailsService userDetailsService(UserRepository users) {
         return email -> {
             User user = users.findByEmail(email).orElseThrow(() -> new UsernameNotFoundException("Invalid credentials"));
-            return org.springframework.security.core.userdetails.User.withUsername(user.email)
-                    .password(user.passwordHash)
-                    .roles(user.status == AccountStatus.ACTIVE ? user.role.name() : "PENDING")
-                    .disabled(user.status == AccountStatus.BLOCKED)
-                    .build();
+            return userDetails(user);
         };
+    }
+
+    static UserDetails userDetails(User user) {
+        return org.springframework.security.core.userdetails.User.withUsername(user.email)
+                .password(user.passwordHash)
+                .roles(user.status == AccountStatus.ACTIVE ? user.role.name() : "PENDING")
+                .disabled(user.status == AccountStatus.BLOCKED)
+                .build();
     }
 
     @Bean AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
@@ -49,7 +54,6 @@ class SecurityConfig {
     }
 
     @Bean SecurityFilterChain securityFilterChain(HttpSecurity http, UserRepository users,
-                                                 UserDetailsService details,
                                                  SecurityContextRepository contextRepository) throws Exception {
         HttpSessionCsrfTokenRepository csrfRepository = new HttpSessionCsrfTokenRepository();
         csrfRepository.setHeaderName("X-CSRF-TOKEN");
@@ -117,7 +121,7 @@ class SecurityConfig {
                         }
                     }))
             .requestCache(cache -> cache.disable())
-            .addFilterBefore(new ActiveAccountFilter(users, details), AuthorizationFilter.class)
+            .addFilterBefore(new ActiveAccountFilter(users), AuthorizationFilter.class)
             .logout(logout -> logout.disable())
             .formLogin(form -> form.disable())
             .httpBasic(basic -> basic.disable());

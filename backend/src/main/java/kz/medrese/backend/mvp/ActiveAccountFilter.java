@@ -10,16 +10,12 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 class ActiveAccountFilter extends OncePerRequestFilter {
     private final UserRepository users;
-    private final UserDetailsService details;
-
-    ActiveAccountFilter(UserRepository users, UserDetailsService details) {
+    ActiveAccountFilter(UserRepository users) {
         this.users = users;
-        this.details = details;
     }
 
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -41,7 +37,8 @@ class ActiveAccountFilter extends OncePerRequestFilter {
                 SecurityConfig.error(response, 403, "Forbidden", "Password change required", "PASSWORD_CHANGE_REQUIRED");
                 return;
             }
-            UserDetails refreshed = details.loadUserByUsername(user.email);
+            // Use the account checked above: roles and status are still reloaded on every request.
+            UserDetails refreshed = SecurityConfig.userDetails(user);
             if (refreshed instanceof CredentialsContainer credentials) credentials.eraseCredentials();
             SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                     refreshed, null, refreshed.getAuthorities()));

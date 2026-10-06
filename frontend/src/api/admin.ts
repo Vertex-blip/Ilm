@@ -1,4 +1,5 @@
 import { request } from './client';
+import { invalidateStudents } from './students';
 import type { UserView } from '../types/api';
 import type { GroupCode } from '../utils/groupLabels';
 
@@ -16,6 +17,11 @@ export const adminApi = {
     request<TeacherCredential>(`/api/admin/teachers/${id}/temporary-password`, { method: 'POST' }),
   edit: (id: number, data: { username: string; fullName: string; groupCodes: GroupCode[] }) =>
     request<UserView>(`/api/admin/teachers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-  status: (id: number, status: 'ACTIVE' | 'BLOCKED') =>
-    request<UserView>(`/api/admin/users/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  status: async (id: number, status: 'ACTIVE' | 'BLOCKED'): Promise<UserView> => {
+    try {
+      return await request<UserView>(`/api/admin/users/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+    } finally {
+      invalidateStudents();
+    }
+  },
 };

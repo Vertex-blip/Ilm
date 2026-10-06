@@ -9,6 +9,7 @@ import { IconCheck, IconCross, IconMessage, IconPaperPlane, IconTrash } from '..
 import { useLanguage } from '../../context/useLanguage';
 import type { AiConversation, AiConversationSummary, AiPendingAction, StudentView } from '../../types/api';
 import { groupLabel } from '../../utils/groupLabels';
+import { formatDate } from '../../utils/dates';
 import '../../styles/ai-history.css';
 
 type GroupCode = 'GROUP_1' | 'GROUP_2';
@@ -164,7 +165,7 @@ export const IlmAiScreen: React.FC<{ assignedGroups: GroupCode[] }> = ({ assigne
           <nav className="ilm-ai-history" aria-label={c.history}>
             {history.map(chat => <div className="ilm-ai-history-item" key={chat.id}>
               <button className="ilm-ai-history-open" type="button" disabled={busy || initializing} aria-current={chat.id === conversationId ? 'page' : undefined} onClick={() => { void openChat(chat.id); setSidebarOpen(false); }}>
-                <span>{chat.title || c.newChat}</span><time dateTime={chat.updatedAt}>{new Date(chat.updatedAt).toLocaleDateString(language === 'kk' ? 'kk-KZ' : 'ru-RU')}</time>
+                <span>{chat.title || c.newChat}</span><time dateTime={chat.updatedAt}>{formatDate(chat.updatedAt)}</time>
               </button>
               <button className="ilm-ai-history-delete" type="button" disabled={busy || initializing || deletingId !== null} aria-label={`${deleteText.label}: ${chat.title || c.newChat}`} title={deleteText.label} onClick={() => void deleteChat(chat)}><IconTrash size={17} /></button>
             </div>)}

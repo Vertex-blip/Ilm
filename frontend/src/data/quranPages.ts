@@ -77,6 +77,18 @@ export function getSurahTitle(surah: number): string {
   return name ? `${name.replace(/^Әл-/, '')} сүресі` : `${surah}-сүре`;
 }
 
+function formatPageRanges(pages: number[]): string {
+  const sorted = [...new Set(pages)].sort((left, right) => left - right);
+  const ranges: string[] = [];
+  for (let index = 0; index < sorted.length; index++) {
+    const first = sorted[index];
+    let last = first;
+    while (sorted[index + 1] === last + 1) last = sorted[++index];
+    ranges.push(first === last ? String(first) : `${first}–${last}`);
+  }
+  return ranges.join(',');
+}
+
 /** Formats the submitted pages or surah; credited amounts come from the backend. */
 export function formatJournalEntry(entry?: ProgressView | null): FormattedEntry {
   if (!entry) {
@@ -87,7 +99,7 @@ export function formatJournalEntry(entry?: ProgressView | null): FormattedEntry 
   const pages = entry.pages ?? (entry.pageFrom && entry.pageTo
     ? Array.from({ length: entry.pageTo - entry.pageFrom + 1 }, (_, index) => entry.pageFrom! + index)
     : []);
-  const pageNumbers = pages.join(',');
+  const pageNumbers = entry.type === 'REVISION' ? formatPageRanges(pages) : pages.join(',');
   const surahText = entry.wholeSurah ? getSurahTitle(entry.surah) : '';
   const subject = surahText || pageNumbers;
   const halfNote = note.includes('0.5') || note.includes('жарты');

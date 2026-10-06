@@ -1,8 +1,10 @@
 package kz.medrese.backend.mvp;
 
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -40,6 +42,40 @@ interface ProfileRepository extends JpaRepository<StudentProfile, Long> {
     long countByGroupId(Long groupId);
     void deleteByUserId(Long userId);
     List<StudentProfile> findByUserIdIn(List<Long> userIds);
+
+    // A list needs only the presence of a photo, never the photo bytes or account password.
+    @Query("""
+            select u.id as id, u.email as email, u.fullName as fullName, u.status as status,
+                   p.id as profileId, g.code as groupCode, p.memorizedJuz as memorizedJuz,
+                   p.reinforcedJuz as reinforcedJuz, p.needsRevisionJuz as needsRevisionJuz,
+                   p.targetYears as targetYears, (p.photoData is not null) as hasPhoto,
+                   p.createdAt as createdAt, p.updatedAt as updatedAt
+            from User u left join StudentProfile p on p.userId = u.id
+                        left join StudentGroup g on g.id = p.groupId
+            where u.role = :role and (:allGroups = true
+                or p.groupId in (select t.groupId from TeacherGroup t where t.teacherId = :actorId)
+                or (p.groupId is null and u.status = :pending
+                    and exists (select t.id from TeacherGroup t where t.teacherId = :actorId)))
+            order by u.id
+            """)
+    List<StudentListRow> visibleStudents(@Param("actorId") Long actorId, @Param("allGroups") boolean allGroups,
+                                         @Param("role") Role role, @Param("pending") AccountStatus pending);
+}
+
+interface StudentListRow {
+    Long getId();
+    String getEmail();
+    String getFullName();
+    AccountStatus getStatus();
+    Long getProfileId();
+    String getGroupCode();
+    int getMemorizedJuz();
+    int getReinforcedJuz();
+    int getNeedsRevisionJuz();
+    Integer getTargetYears();
+    boolean getHasPhoto();
+    Instant getCreatedAt();
+    Instant getUpdatedAt();
 }
 
 interface TeacherGroupRepository extends JpaRepository<TeacherGroup, Long> {
@@ -55,6 +91,13 @@ interface LessonRepository extends JpaRepository<DailyLesson, Long> {
     List<DailyLesson> findByDate(LocalDate date);
     List<DailyLesson> findByDateBetween(LocalDate start, LocalDate end);
     List<DailyLesson> findByStudentIdAndDateBetween(Long studentId, LocalDate start, LocalDate end);
+    List<DailyLesson> findByStudentIdInAndDateBetween(Set<Long> studentIds, LocalDate start, LocalDate end);
+    @Query("""
+            select l from DailyLesson l where l.date = :date and l.studentId in
+                (select p.userId from StudentProfile p where p.groupId in
+                    (select t.groupId from TeacherGroup t where t.teacherId = :teacherId))
+            """)
+    List<DailyLesson> findVisibleByDate(@Param("teacherId") Long teacherId, @Param("date") LocalDate date);
     void deleteByStudentId(Long studentId);
 }
 
@@ -65,6 +108,21 @@ interface ProgressRepository extends JpaRepository<QuranProgress, Long> {
     Optional<QuranProgress> findFirstByStudentIdAndDateAndTypeOrderByIdDesc(Long studentId, LocalDate date, ProgressType type);
     List<QuranProgress> findByDateOrderByStudentIdAscIdAsc(LocalDate date);
     List<QuranProgress> findByDateBetweenOrderByStudentIdAscDateAscIdAsc(LocalDate start, LocalDate end);
+    @Query("""
+            select q from QuranProgress q where q.date = :date and q.studentId in
+                (select p.userId from StudentProfile p where p.groupId in
+                    (select t.groupId from TeacherGroup t where t.teacherId = :teacherId))
+            order by q.studentId, q.id
+            """)
+    List<QuranProgress> findVisibleByDate(@Param("teacherId") Long teacherId, @Param("date") LocalDate date);
+    @Query("""
+            select q from QuranProgress q where q.date between :start and :end and q.studentId in
+                (select p.userId from StudentProfile p where p.groupId in
+                    (select t.groupId from TeacherGroup t where t.teacherId = :teacherId))
+            order by q.studentId, q.date, q.id
+            """)
+    List<QuranProgress> findVisibleByDateBetween(@Param("teacherId") Long teacherId,
+                                               @Param("start") LocalDate start, @Param("end") LocalDate end);
 }
 
 interface NoteRepository extends JpaRepository<TeacherNote, Long> {

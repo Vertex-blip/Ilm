@@ -6,6 +6,7 @@ import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { statsApi } from '../../api/stats';
 import type { StaffSummary } from '../../types/api';
 import { groupLabel } from '../../utils/groupLabels';
+import { formatDate } from '../../utils/dates';
 import {
   IconUsers,
   IconCheck,
@@ -29,7 +30,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
   onOpenTodayLesson,
   onOpenStudentsList,
 }) => {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
 
   const [stats, setStats] = useState<StaffSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -58,15 +59,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
     };
   }, [t.statLoadError]);
 
-  // Format today's date (e.g. 25 қыркүйек, 2026)
-  const todayDateString = (() => {
-    const now = new Date();
-    if (language === 'kk') {
-      const months = ['қаңтар', 'ақпан', 'наурыз', 'сәуір', 'мамыр', 'маусым', 'шілде', 'тамыз', 'қыркүйек', 'қазан', 'қараша', 'желтоқсан'];
-      return `${now.getDate()} ${months[now.getMonth()]}, ${now.getFullYear()}`;
-    }
-    return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).format(now);
-  })();
+  const todayDateString = formatDate(new Date());
 
   const totalStudents = stats?.totalStudents || 0;
   const completedToday = stats?.today?.COMPLETED || 0;

@@ -9,7 +9,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,14 +24,11 @@ class LearningService {
     private final ProgressRepository progress;
     private final NoteRepository notes;
     private final TaskRepository tasks;
-    private final TeacherGroupRepository teacherGroups;
-    private final ProfileRepository profiles;
     private final AuditService audit;
 
     LearningService(AuthService auth, StudentService students, UserRepository users,
                     LessonRepository lessons, ProgressRepository progress, NoteRepository notes,
-                    TaskRepository tasks, TeacherGroupRepository teacherGroups,
-                    ProfileRepository profiles, AuditService audit) {
+                    TaskRepository tasks, AuditService audit) {
         this.auth = auth;
         this.students = students;
         this.users = users;
@@ -40,8 +36,6 @@ class LearningService {
         this.progress = progress;
         this.notes = notes;
         this.tasks = tasks;
-        this.teacherGroups = teacherGroups;
-        this.profiles = profiles;
         this.audit = audit;
     }
 
@@ -67,15 +61,9 @@ class LearningService {
         if (date.isAfter(LocalDate.now(SCHOOL_ZONE))) {
             return List.of();
         }
-        List<DailyLesson> found = lessons.findByDate(date);
-        if (actor.role == Role.ADMIN) {
-            return found.stream().map(LearningService::lessonView).toList();
-        }
-        Set<Long> accessibleStudentIds = getAccessibleStudentIds(actor.id);
-        return found.stream()
-                .filter(l -> accessibleStudentIds.contains(l.studentId))
-                .map(LearningService::lessonView)
-                .toList();
+        List<DailyLesson> found = actor.role == Role.ADMIN
+                ? lessons.findByDate(date) : lessons.findVisibleByDate(actor.id, date);
+        return found.stream().map(LearningService::lessonView).toList();
     }
 
     @Transactional
@@ -125,15 +113,9 @@ class LearningService {
         if (date.isAfter(LocalDate.now(SCHOOL_ZONE))) {
             return List.of();
         }
-        List<QuranProgress> found = progress.findByDateOrderByStudentIdAscIdAsc(date);
-        if (actor.role == Role.ADMIN) {
-            return found.stream().map(LearningService::progressView).toList();
-        }
-        Set<Long> accessibleStudentIds = getAccessibleStudentIds(actor.id);
-        return found.stream()
-                .filter(p -> accessibleStudentIds.contains(p.studentId))
-                .map(LearningService::progressView)
-                .toList();
+        List<QuranProgress> found = actor.role == Role.ADMIN
+                ? progress.findByDateOrderByStudentIdAscIdAsc(date) : progress.findVisibleByDate(actor.id, date);
+        return found.stream().map(LearningService::progressView).toList();
     }
 
     @Transactional(readOnly = true)
@@ -148,28 +130,10 @@ class LearningService {
             return List.of();
         }
         LocalDate effectiveEnd = end.isAfter(today) ? today : end;
-        List<QuranProgress> found = progress.findByDateBetweenOrderByStudentIdAscDateAscIdAsc(start, effectiveEnd);
-        if (actor.role == Role.ADMIN) {
-            return found.stream().map(LearningService::progressView).toList();
-        }
-        Set<Long> accessibleStudentIds = getAccessibleStudentIds(actor.id);
-        return found.stream()
-                .filter(p -> accessibleStudentIds.contains(p.studentId))
-                .map(LearningService::progressView)
-                .toList();
-    }
-
-    private Set<Long> getAccessibleStudentIds(Long teacherId) {
-        Set<Long> groupIds = teacherGroups.findByTeacherId(teacherId).stream()
-                .map(tg -> tg.groupId)
-                .collect(Collectors.toSet());
-        if (groupIds.isEmpty()) {
-            return Set.of();
-        }
-        return profiles.findAll().stream()
-                .filter(p -> p.groupId != null && groupIds.contains(p.groupId))
-                .map(p -> p.userId)
-                .collect(Collectors.toSet());
+        List<QuranProgress> found = actor.role == Role.ADMIN
+                ? progress.findByDateBetweenOrderByStudentIdAscDateAscIdAsc(start, effectiveEnd)
+                : progress.findVisibleByDateBetween(actor.id, start, effectiveEnd);
+        return found.stream().map(LearningService::progressView).toList();
     }
 
     @Transactional

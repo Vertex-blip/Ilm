@@ -1,6 +1,7 @@
 package kz.medrese.backend.mvp;
 
 import java.util.Set;
+import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,8 +22,10 @@ class TeacherService {
     Set<String> assignedGroups() {
         User teacher = auth.current();
         if (teacher.role != Role.TEACHER || teacher.status != AccountStatus.ACTIVE) throw ApiFailure.forbidden();
-        return assignments.findByTeacherId(teacher.id).stream()
-                .map(item -> groups.findById(item.groupId).orElseThrow(ApiFailure::missing).code)
-                .collect(Collectors.toSet());
+        Set<Long> groupIds = assignments.findByTeacherId(teacher.id).stream()
+                .map(item -> item.groupId).collect(Collectors.toSet());
+        List<StudentGroup> assignedGroups = groups.findAllById(groupIds);
+        if (assignedGroups.size() != groupIds.size()) throw ApiFailure.missing();
+        return assignedGroups.stream().map(group -> group.code).collect(Collectors.toSet());
     }
 }

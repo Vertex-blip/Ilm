@@ -7,9 +7,10 @@ import { learningApi } from '../../api/learning';
 import type { ProgressView } from '../../types/api';
 import { formatJournalEntry } from '../../data/quranPages';
 import { IconBook } from '../../components/common/Icons';
+import { formatDate } from '../../utils/dates';
 
 export const StudentQuranScreen: React.FC = () => {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
 
   const [entries, setEntries] = useState<ProgressView[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -37,19 +38,6 @@ export const StudentQuranScreen: React.FC = () => {
       mounted = false;
     };
   }, [t.quranLoadError]);
-
-  const formatDate = (dateStr: string) => {
-    try {
-      const d = new Date(dateStr);
-      return new Intl.DateTimeFormat(language === 'kk' ? 'kk-KZ' : 'ru-RU', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }).format(d);
-    } catch {
-      return dateStr;
-    }
-  };
 
   const distinctSurahs = new Set(entries.map((e) => e.surah)).size;
   const progressPercent = Math.min(100, Math.round((distinctSurahs / 114) * 100));

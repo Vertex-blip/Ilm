@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Modal } from '../common/Modal';
-import { useLanguage } from '../../context/useLanguage';
 import { learningApi } from '../../api/learning';
 import { ProgressEntryFields } from './ProgressEntryFields';
-import { buildProgressEntryContent, buildProgressEntryNote, createProgressEntryDraft, getEditableProgressNote } from './progressEntryDraft';
+import { buildProgressEntryContent, buildProgressEntryNote, changeDraftType, createProgressEntryDraft, getEditableProgressNote } from './progressEntryDraft';
 import type { StudentView, ProgressView, ProgressType, ProgressQuality, ProgressInputPayload } from '../../types/api';
 import { IconCheck, IconTrash } from '../common/Icons';
 import { groupLabel } from '../../utils/groupLabels';
+import { formatDate } from '../../utils/dates';
 
 interface JournalEntryModalProps {
   isOpen: boolean;
@@ -27,10 +27,9 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
   entry,
   onSuccess,
 }) => {
-  const { language } = useLanguage();
 
   const [type, setType] = useState<ProgressType>(initialType);
-  const [contentDraft, setContentDraft] = useState(() => createProgressEntryDraft(entry));
+  const [contentDraft, setContentDraft] = useState(() => createProgressEntryDraft(entry, entry?.type ?? initialType));
   const [quality, setQuality] = useState<ProgressQuality>('GOOD');
   const [resultStatus, setResultStatus] = useState<'PASSED' | 'REDO' | 'POOR' | 'UNSUBMITTED'>('PASSED');
   const [note, setNote] = useState<string>('');
@@ -67,7 +66,7 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
       setNote(cleaned);
     } else {
       setType(initialType);
-      setContentDraft(createProgressEntryDraft());
+      setContentDraft(createProgressEntryDraft(null, initialType));
       setQuality('GOOD');
       setResultStatus('PASSED');
       setNote('');
@@ -77,12 +76,14 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
     return () => { active = false; };
   }, [entry, initialType, isOpen]);
 
+  const changeType = (nextType: ProgressType) => {
+    setType(nextType);
+    setContentDraft((draft) => changeDraftType(draft, nextType));
+    setError(null);
+  };
+
   // Formatted date string
-  const formattedDate = new Intl.DateTimeFormat(language === 'kk' ? 'kk-KZ' : 'ru-RU', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date(`${date}T00:00:00Z`));
+  const formattedDate = formatDate(date);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -234,7 +235,7 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
             <button
               type="button"
-              onClick={() => setType('NEW_MEMORIZATION')}
+              onClick={() => changeType('NEW_MEMORIZATION')}
               className={`btn ${type === 'NEW_MEMORIZATION' ? 'btn-primary' : 'btn-secondary'}`}
               style={{
                 minHeight: '44px',
@@ -252,7 +253,7 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setType('REVISION')}
+              onClick={() => changeType('REVISION')}
               className={`btn ${type === 'REVISION' ? 'btn-primary' : 'btn-secondary'}`}
               style={{
                 minHeight: '44px',
@@ -351,7 +352,7 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
         {/* Submitted content and quality */}
         {resultStatus !== 'UNSUBMITTED' && (
           <>
-            <ProgressEntryFields value={contentDraft} onChange={setContentDraft} onError={setError} />
+            <ProgressEntryFields value={contentDraft} type={type} onChange={setContentDraft} onError={setError} />
 
             {/* Specific Quality (If Passed) */}
             {resultStatus === 'PASSED' && (

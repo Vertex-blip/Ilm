@@ -1,4 +1,5 @@
 import { request } from './client';
+import { invalidateStudents } from './students';
 import type { AiChatResponse, AiConversation, AiConversationSummary } from '../types/api';
 
 export interface AiChatPayload {
@@ -15,7 +16,14 @@ export const aiApi = {
   get: (id: string) => request<AiConversation>(`/api/ai/conversations/${encodeURIComponent(id)}`),
   delete: (id: string) => request<void>(`/api/ai/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   cancel: (id: string) => request<void>(`/api/ai/conversations/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
-  chat: (payload: AiChatPayload) => request<AiChatResponse>('/api/ai/chat', {
-    method: 'POST', body: JSON.stringify(payload),
-  }),
+  chat: async (payload: AiChatPayload): Promise<AiChatResponse> => {
+    try {
+      return await request<AiChatResponse>('/api/ai/chat', {
+        method: 'POST', body: JSON.stringify(payload),
+      });
+    } finally {
+      // Text confirmations can save learning data without a confirmation ID or action list.
+      invalidateStudents();
+    }
+  },
 };

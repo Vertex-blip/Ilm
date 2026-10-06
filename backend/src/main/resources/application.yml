@@ -28,6 +28,11 @@ spring:
       max-request-size: 2MB
   main:
     lazy-initialization: true
+  data:
+    jpa:
+      repositories:
+        # Build the EntityManager in parallel; still validate repositories before startup completes.
+        bootstrap-mode: deferred
   lifecycle:
     timeout-per-shutdown-phase: 25s
   session:
@@ -45,7 +50,8 @@ spring:
       # Vercel starts independent containers; Supabase's session pool is small.
       maximum-pool-size: 2
       minimum-idle: 0
-      idle-timeout: 30000
+      # Reuse connections between page visits instead of reconnecting after 30 seconds.
+      idle-timeout: 300000
   jpa:
     hibernate:
       ddl-auto: validate

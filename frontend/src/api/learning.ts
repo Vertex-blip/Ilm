@@ -1,4 +1,4 @@
-import { request } from './client';
+import { getCachedData, writeData } from './readCache';
 import type {
   LessonView,
   LessonInputPayload,
@@ -13,21 +13,15 @@ import type {
 export const learningApi = {
   // Lessons
   getOwnLessons: async (): Promise<LessonView[]> => {
-    return request<LessonView[]>('/api/students/me/lessons', {
-      method: 'GET',
-    });
+    return getCachedData<LessonView[]>('/api/students/me/lessons');
   },
 
   getStudentLessons: async (studentId: number): Promise<LessonView[]> => {
-    return request<LessonView[]>(`/api/students/${studentId}/lessons`, {
-      method: 'GET',
-    });
+    return getCachedData<LessonView[]>(`/api/students/${studentId}/lessons`);
   },
 
   getLessonsByDate: async (date: string): Promise<LessonView[]> => {
-    return request<LessonView[]>(`/api/students/lessons?date=${encodeURIComponent(date)}`, {
-      method: 'GET',
-    });
+    return getCachedData<LessonView[]>(`/api/students/lessons?date=${encodeURIComponent(date)}`);
   },
 
   saveLesson: async (
@@ -35,7 +29,7 @@ export const learningApi = {
     date: string,
     payload: LessonInputPayload
   ): Promise<LessonView> => {
-    return request<LessonView>(`/api/students/${studentId}/lessons/${date}`, {
+    return writeData<LessonView>(`/api/students/${studentId}/lessons/${date}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
@@ -43,29 +37,20 @@ export const learningApi = {
 
   // Quran Progress
   getOwnQuranProgress: async (): Promise<ProgressView[]> => {
-    return request<ProgressView[]>('/api/students/me/quran-progress', {
-      method: 'GET',
-    });
+    return getCachedData<ProgressView[]>('/api/students/me/quran-progress');
   },
 
   getStudentQuranProgress: async (studentId: number): Promise<ProgressView[]> => {
-    return request<ProgressView[]>(`/api/students/${studentId}/quran-progress`, {
-      method: 'GET',
-    });
+    return getCachedData<ProgressView[]>(`/api/students/${studentId}/quran-progress`);
   },
 
   getQuranJournal: async (date: string): Promise<ProgressView[]> => {
-    return request<ProgressView[]>(`/api/students/quran-journal?date=${encodeURIComponent(date)}`, {
-      method: 'GET',
-    });
+    return getCachedData<ProgressView[]>(`/api/students/quran-journal?date=${encodeURIComponent(date)}`);
   },
 
   getQuranJournalRange: async (startDate: string, endDate: string): Promise<ProgressView[]> => {
-    return request<ProgressView[]>(
-      `/api/students/quran-journal?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
-      {
-        method: 'GET',
-      }
+    return getCachedData<ProgressView[]>(
+      `/api/students/quran-journal?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`
     );
   },
 
@@ -73,7 +58,7 @@ export const learningApi = {
     studentId: number,
     payload: ProgressInputPayload
   ): Promise<ProgressView> => {
-    return request<ProgressView>(`/api/students/${studentId}/quran-progress`, {
+    return writeData<ProgressView>(`/api/students/${studentId}/quran-progress`, {
       method: 'POST',
       body: JSON.stringify(payload),
     });
@@ -84,48 +69,46 @@ export const learningApi = {
     progressId: number,
     payload: ProgressInputPayload
   ): Promise<ProgressView> => {
-    return request<ProgressView>(`/api/students/${studentId}/quran-progress/${progressId}`, {
+    return writeData<ProgressView>(`/api/students/${studentId}/quran-progress/${progressId}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
   },
 
   deleteQuranProgress: async (studentId: number, progressId: number): Promise<void> => {
-    return request<void>(`/api/students/${studentId}/quran-progress/${progressId}`, {
+    return writeData<void>(`/api/students/${studentId}/quran-progress/${progressId}`, {
       method: 'DELETE',
     });
   },
 
   // Teacher Notes (Teacher/Admin only)
   getStudentNotes: async (studentId: number): Promise<NoteView[]> => {
-    return request<NoteView[]>(`/api/students/${studentId}/notes`, {
-      method: 'GET',
-    });
+    return getCachedData<NoteView[]>(`/api/students/${studentId}/notes`);
   },
 
   createStudentNote: async (
     studentId: number,
     payload: NoteInputPayload
   ): Promise<NoteView> => {
-    return request<NoteView>(`/api/students/${studentId}/notes`, {
+    return writeData<NoteView>(`/api/students/${studentId}/notes`, {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   },
 
   getStudentTasks: async (studentId: number): Promise<StudentTaskView[]> => {
-    return request<StudentTaskView[]>(`/api/students/${studentId}/tasks`, { method: 'GET' });
+    return getCachedData<StudentTaskView[]>(`/api/students/${studentId}/tasks`);
   },
 
   getOwnTasks: async (): Promise<StudentTaskView[]> => {
-    return request<StudentTaskView[]>('/api/students/me/tasks', { method: 'GET' });
+    return getCachedData<StudentTaskView[]>('/api/students/me/tasks');
   },
 
   createStudentTask: async (
     studentId: number,
     payload: TaskInputPayload
   ): Promise<StudentTaskView> => {
-    return request<StudentTaskView>(`/api/students/${studentId}/tasks`, {
+    return writeData<StudentTaskView>(`/api/students/${studentId}/tasks`, {
       method: 'POST',
       body: JSON.stringify(payload),
     });

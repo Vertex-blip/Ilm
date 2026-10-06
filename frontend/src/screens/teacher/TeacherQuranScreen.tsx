@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Header } from '../../components/common/Header';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
@@ -10,11 +10,12 @@ import { formatJournalEntry } from '../../data/quranPages';
 import type { ProgressType, ProgressView, StudentView } from '../../types/api';
 import { useLanguage } from '../../context/useLanguage';
 import { groupLabel } from '../../utils/groupLabels';
+import { formatDate } from '../../utils/dates';
 
 interface JournalSelection { student: StudentView; type: ProgressType; entry?: ProgressView | null; }
 
 export const TeacherQuranScreen: React.FC = () => {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const today = new Date().toISOString().split('T')[0];
   const [date, setDate] = useState(today);
   const [group, setGroup] = useState<'ALL' | 'GROUP_1' | 'GROUP_2'>('ALL');
@@ -22,25 +23,37 @@ export const TeacherQuranScreen: React.FC = () => {
   const [entries, setEntries] = useState<ProgressView[]>([]);
   const [selection, setSelection] = useState<JournalSelection | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadedDate, setLoadedDate] = useState<string | null>(null);
+  const loadId = useRef(0);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    const requestId = ++loadId.current;
     setLoading(true); setError(null);
     try {
-      const list = (await studentApi.getStudentsList()).filter((student) => student.status === 'ACTIVE');
-      setStudents(list);
-      setEntries(await learningApi.getQuranJournal(date));
+      const [list, journal] = await Promise.all([
+        studentApi.getStudentsList(),
+        learningApi.getQuranJournal(date),
+      ]);
+      if (loadId.current !== requestId) return;
+      setStudents(list.filter((student) => student.status === 'ACTIVE'));
+      setEntries(journal);
+      setLoadedDate(date);
     } catch (err) {
-      if (isSessionOrAbortError(err)) return;
+      if (loadId.current !== requestId || isSessionOrAbortError(err)) return;
       setError(err instanceof Error ? err.message : t.journalLoadError);
-    } finally { setLoading(false); }
+    } finally { if (loadId.current === requestId) setLoading(false); }
   }, [date, t.journalLoadError]);
 
-  useEffect(() => { void Promise.resolve().then(load); }, [load]);
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => { if (active) return load(); });
+    return () => { active = false; loadId.current += 1; };
+  }, [load]);
 
   const visible = useMemo(() => students.filter((student) => group === 'ALL' || student.groupCode === group), [students, group]);
   const findEntry = (studentId: number, type: ProgressType) => entries.find((entry) => entry.studentId === studentId && entry.type === type);
-  const formattedDate = new Intl.DateTimeFormat(language === 'kk' ? 'kk-KZ' : 'ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+  const formattedDate = formatDate(date);
 
   const journalCell = (student: StudentView, type: ProgressType) => {
     const entry = findEntry(student.id, type);
@@ -112,7 +125,7 @@ export const TeacherQuranScreen: React.FC = () => {
         <div style={{ padding: '10px 12px', background: 'var(--color-primary-light)', borderRadius: 'var(--radius-md)', marginBottom: '12px', fontSize: '12.5px', color: 'var(--color-primary)' }}>
           {t.quranJournalHint}
         </div>
-        {loading ? <LoadingSpinner message={t.journalLoadingMsg} /> : visible.length === 0 ? <div className="card" style={{ padding: '30px', textAlign: 'center', color: 'var(--color-text-muted)' }}>{t.noActiveStudentsInGroup}</div> : (
+        {loading && loadedDate !== date ? <LoadingSpinner message={t.journalLoadingMsg} /> : loadedDate !== date ? null : visible.length === 0 ? <div className="card" style={{ padding: '30px', textAlign: 'center', color: 'var(--color-text-muted)' }}>{t.noActiveStudentsInGroup}</div> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
             {visible.map((student, index) => <div key={student.id} className="card" style={{ padding: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', marginBottom: '9px' }}><strong style={{ fontSize: '14px' }}>{index + 1}. {student.fullName}</strong><span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{groupLabel(student.groupCode)}</span></div>

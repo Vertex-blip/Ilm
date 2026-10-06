@@ -1,4 +1,6 @@
 import { request } from './client';
+import type { RequestOptions } from './client';
+import { getCachedData, invalidateReadCache } from './readCache';
 import { sessionManager, SessionExpiredError } from './sessionManager';
 import type {
   StudentView,
@@ -23,9 +25,12 @@ interface InFlightStudentRequest {
 
 let studentsCache: StudentCacheEntry | null = null;
 let studentsRequest: InFlightStudentRequest | null = null;
+let studentsVersion = 0;
 
 export const invalidateStudents = () => {
+  studentsVersion += 1;
   studentsCache = null;
+  invalidateReadCache();
   if (studentsRequest) {
     try {
       studentsRequest.controller.abort();
@@ -39,16 +44,24 @@ export const invalidateStudents = () => {
 // Register cache invalidator with sessionManager so ANY session change/logout clears student cache
 sessionManager.registerCacheClear(invalidateStudents);
 
+async function writeStudentData<T>(endpoint: string, options: RequestOptions): Promise<T> {
+  try {
+    return await request<T>(endpoint, options);
+  } finally {
+    // A lost response can follow a committed write; refresh both list and display data.
+    invalidateStudents();
+  }
+}
+
 export const studentApi = {
   getOwnProfile: async (): Promise<StudentView> => {
-    return request<StudentView>('/api/students/me', {
-      method: 'GET',
-    });
+    return getCachedData<StudentView>('/api/students/me');
   },
 
   getStudentsList: async (): Promise<StudentView[]> => {
     const currentGen = sessionManager.getGeneration();
     const currentIdentity = sessionManager.getUserIdentity();
+    const currentVersion = studentsVersion;
 
     // If no user identity is known, make direct request without user-bound caching
     if (!currentIdentity) {
@@ -102,6 +115,7 @@ export const studentApi = {
 
         // Verify session generation and user identity have not changed before committing to cache
         if (
+          studentsVersion === currentVersion &&
           sessionManager.getGeneration() === currentGen &&
           sessionManager.getUserIdentity() === currentIdentity
         ) {
@@ -127,65 +141,52 @@ export const studentApi = {
   },
 
   getStudent: async (id: number): Promise<StudentView> => {
-    return request<StudentView>(`/api/students/${id}`, {
-      method: 'GET',
-    });
+    return getCachedData<StudentView>(`/api/students/${id}`);
   },
 
   createStudent: async (payload: StudentCreatePayload): Promise<StudentView> => {
-    const result = await request<StudentView>('/api/students', {
+    return writeStudentData<StudentView>('/api/students', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
-    invalidateStudents();
-    return result;
   },
 
   uploadPhoto: async (id: number, file: File): Promise<StudentView> => {
     const data = new FormData();
     data.append('file', file);
-    const result = await request<StudentView>(`/api/students/${id}/photo`, {
+    return writeStudentData<StudentView>(`/api/students/${id}/photo`, {
       method: 'POST',
       body: data,
     });
-    invalidateStudents();
-    return result;
   },
 
   photoUrl: (id: number): string => `/api/students/${id}/photo`,
 
   approveStudent: async (id: number, groupCode: 'GROUP_1' | 'GROUP_2'): Promise<StudentView> => {
     const payload: GroupChangePayload = { groupCode };
-    const result = await request<StudentView>(`/api/students/${id}/approve`, {
+    return writeStudentData<StudentView>(`/api/students/${id}/approve`, {
       method: 'POST',
       body: JSON.stringify(payload),
     });
-    invalidateStudents();
-    return result;
   },
 
   changeGroup: async (id: number, groupCode: 'GROUP_1' | 'GROUP_2'): Promise<StudentView> => {
     const payload: GroupChangePayload = { groupCode };
-    const result = await request<StudentView>(`/api/students/${id}/group`, {
+    return writeStudentData<StudentView>(`/api/students/${id}/group`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
-    invalidateStudents();
-    return result;
   },
 
   editStudent: async (id: number, payload: StudentEditPayload): Promise<StudentView> => {
-    const result = await request<StudentView>(`/api/students/${id}`, {
+    return writeStudentData<StudentView>(`/api/students/${id}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     });
-    invalidateStudents();
-    return result;
   },
 
   deleteStudent: async (id: number): Promise<void> => {
-    await request<void>(`/api/students/${id}`, { method: 'DELETE' });
-    invalidateStudents();
+    await writeStudentData<void>(`/api/students/${id}`, { method: 'DELETE' });
   },
 
   clearCache: (): void => {

@@ -10,13 +10,14 @@ import { studentApi } from '../../api/students';
 import type { OwnSummary, LessonView, StudentView, StudentTaskView } from '../../types/api';
 import { IconBook, IconChart, IconArrowRight, IconCalendar } from '../../components/common/Icons';
 import { groupLabel } from '../../utils/groupLabels';
+import { formatDate } from '../../utils/dates';
 
 interface StudentHomeScreenProps {
   onNavigateTab: (tab: 'lessons' | 'quran' | 'profile') => void;
 }
 
 export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigateTab }) => {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
 
   const [studentProfile, setStudentProfile] = useState<StudentView | null>(null);
   const [stats, setStats] = useState<OwnSummary | null>(null);
@@ -57,19 +58,6 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
       mounted = false;
     };
   }, [t.dataLoadError]);
-
-  const formatDate = (dateStr: string) => {
-    try {
-      const d = new Date(dateStr);
-      return new Intl.DateTimeFormat(language === 'kk' ? 'kk-KZ' : 'ru-RU', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      }).format(d);
-    } catch {
-      return dateStr;
-    }
-  };
 
   const weekCompleted = stats?.week?.COMPLETED || 0;
   const monthCompleted = stats?.month?.COMPLETED || 0;

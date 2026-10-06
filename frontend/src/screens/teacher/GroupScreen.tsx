@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useLanguage } from '../../context/useLanguage';
 import { useAuth } from '../../context/useAuth';
 import { Header } from '../../components/common/Header';
@@ -13,6 +13,7 @@ import { isSessionOrAbortError } from '../../api/sessionManager';
 import { formatJournalEntry } from '../../data/quranPages';
 import type { StudentView, LessonStatus, ProgressView, ProgressType } from '../../types/api';
 import { groupLabel } from '../../utils/groupLabels';
+import { formatDate } from '../../utils/dates';
 import {
   IconCalendar,
   IconCheck,
@@ -62,7 +63,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
   onBack,
   onSelectStudent,
 }) => {
-  const { language, t } = useLanguage();
+  const { t } = useLanguage();
   const { user } = useAuth();
 
   const todayStr = useMemo(() => getLocalDateString(), []);
@@ -86,6 +87,12 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
 
   // UI states
   const [isLoading, setIsLoading] = useState(true);
+  const [loadedView, setLoadedView] = useState<string | null>(null);
+  const loadId = useRef(0);
+  const activeView = useRef<string | null>(null);
+  const attendanceWrites = useRef(new Set<number>());
+  const [savingAttendance, setSavingAttendance] = useState<number[]>([]);
+  const quickWrites = useRef(new Set<string>());
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'submitted' | 'unsubmitted'>('all');
@@ -96,85 +103,68 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
   // Compute 6 week dates for weekly table
   const weekDates = useMemo(() => getWeekDates(currentWeekMonday), [currentWeekMonday]);
 
-  // Load students and daily progress
-  const loadDailyData = useCallback(async () => {
+  const viewKey = `${groupCode}:${viewMode}:${viewMode === 'daily' ? selectedDate : currentWeekMonday}`;
+
+  // Fetch only the active view, with independent requests running together.
+  const loadViewData = useCallback(async () => {
+    activeView.current = viewKey;
+    const requestId = ++loadId.current;
     setIsLoading(true);
     setError(null);
     try {
-      // 1. Load active students of this group
-      const allStudents = await studentApi.getStudentsList();
-      const filtered = allStudents.filter(
-        (s) => s.groupCode === groupCode && s.status === 'ACTIVE'
-      );
-      setStudents(filtered);
-
-      // 2. Load daily lessons for attendance in one single call
-      const statusMap: Record<number, LessonStatus> = {};
-      try {
-        const todayLessons = await learningApi.getLessonsByDate(selectedDate);
-        todayLessons.forEach((l) => {
-          statusMap[l.studentId] = l.status;
-        });
-      } catch {
-        // Fallback or ignore
-      }
-      setLessonStatuses(statusMap);
-
-      // 3. Load Quran progress entries for selected date
-      try {
-        const progressList = await learningApi.getQuranJournal(selectedDate);
+      if (viewMode === 'daily') {
+        const [allStudents, todayLessons, progressList] = await Promise.all([
+          studentApi.getStudentsList(),
+          learningApi.getLessonsByDate(selectedDate),
+          learningApi.getQuranJournal(selectedDate),
+        ]);
+        if (loadId.current !== requestId) return;
+        setStudents(allStudents.filter((s) => s.groupCode === groupCode && s.status === 'ACTIVE'));
+        const statusMap: Record<number, LessonStatus> = {};
+        todayLessons.forEach((lesson) => { statusMap[lesson.studentId] = lesson.status; });
+        setLessonStatuses(statusMap);
         setDayEntries(progressList);
-      } catch {
-        // Non-critical if no journal yet
-        setDayEntries([]);
+      } else {
+        const [allStudents, entries] = await Promise.all([
+          studentApi.getStudentsList(),
+          learningApi.getQuranJournalRange(weekDates[0], weekDates[5]),
+        ]);
+        if (loadId.current !== requestId) return;
+        setStudents(allStudents.filter((s) => s.groupCode === groupCode && s.status === 'ACTIVE'));
+        setWeekEntries(entries);
       }
+      setLoadedView(viewKey);
     } catch (err: unknown) {
-      if (isSessionOrAbortError(err)) return;
+      if (loadId.current !== requestId || isSessionOrAbortError(err)) return;
       const msg = err instanceof Error ? err.message : t.groupLoadError;
       setError(msg);
     } finally {
-      setIsLoading(false);
+      if (loadId.current === requestId) setIsLoading(false);
     }
-  }, [groupCode, selectedDate, t.groupLoadError]);
-
-  // Load weekly journal entries
-  const loadWeeklyData = useCallback(async () => {
-    if (viewMode !== 'weekly') return;
-    try {
-      const startDate = weekDates[0];
-      const endDate = weekDates[5];
-      const res = await learningApi.getQuranJournalRange(startDate, endDate);
-      setWeekEntries(res);
-    } catch {
-      // Fallback: fetch individual dates if range fails
-      try {
-        const promises = weekDates.map((d) => learningApi.getQuranJournal(d).catch(() => []));
-        const results = await Promise.all(promises);
-        setWeekEntries(results.flat());
-      } catch {
-        setWeekEntries([]);
-      }
-    }
-  }, [viewMode, weekDates]);
+  }, [groupCode, viewMode, selectedDate, weekDates, viewKey, t.groupLoadError]);
 
   useEffect(() => {
-    void Promise.resolve().then(loadDailyData);
-  }, [loadDailyData]);
-
-  useEffect(() => {
-    if (viewMode === 'weekly') {
-      void Promise.resolve().then(loadWeeklyData);
-    }
-  }, [viewMode, loadWeeklyData]);
+    let active = true;
+    void Promise.resolve().then(() => { if (active) return loadViewData(); });
+    return () => { active = false; loadId.current += 1; activeView.current = null; };
+  }, [loadViewData]);
 
   // 1-tap attendance change
   const handleStatusChange = async (studentId: number, status: LessonStatus) => {
+    if (attendanceWrites.current.has(studentId)) return;
+    const savedView = viewKey;
+    attendanceWrites.current.add(studentId);
+    setSavingAttendance(Array.from(attendanceWrites.current));
     const previous = lessonStatuses[studentId];
     setLessonStatuses((prev) => ({ ...prev, [studentId]: status }));
 
     try {
-      await learningApi.saveLesson(studentId, selectedDate, { status });
+      const saved = await learningApi.saveLesson(studentId, selectedDate, { status });
+      if (activeView.current === savedView) {
+        setLessonStatuses((prev) => ({ ...prev, [studentId]: saved.status }));
+      }
     } catch (err: unknown) {
+      if (activeView.current !== savedView || isSessionOrAbortError(err)) return;
       setLessonStatuses((prev) => {
         const next = { ...prev };
         if (previous) next[studentId] = previous;
@@ -182,11 +172,18 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
         return next;
       });
       setError(err instanceof Error ? err.message : t.lessonSaveError);
+    } finally {
+      attendanceWrites.current.delete(studentId);
+      setSavingAttendance(Array.from(attendanceWrites.current));
     }
   };
 
   // Quick 1-tap "Тапсырмады (-)" marking
   const handleQuickMarkUnsubmitted = async (student: StudentView, type: ProgressType) => {
+    const savedView = viewKey;
+    const writeKey = `${selectedDate}:${student.id}:${type}`;
+    if (quickWrites.current.has(writeKey)) return;
+    quickWrites.current.add(writeKey);
     try {
       const existing = dayEntries.find((e) => e.studentId === student.id && e.type === type);
       const payload = {
@@ -202,32 +199,25 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
         note: '-',
       };
 
-      if (existing) {
-        await learningApi.updateQuranProgress(student.id, existing.id, payload);
-      } else {
-        await learningApi.createQuranProgress(student.id, payload);
-      }
-      loadDailyData();
-      if (viewMode === 'weekly') loadWeeklyData();
+      const saved = existing
+        ? await learningApi.updateQuranProgress(student.id, existing.id, payload)
+        : await learningApi.createQuranProgress(student.id, payload);
+      if (activeView.current !== savedView) return;
+      setDayEntries((entries) => [...entries.filter((e) => e.studentId !== student.id || e.type !== type), saved]);
     } catch (err: unknown) {
+      if (activeView.current !== savedView || isSessionOrAbortError(err)) return;
       setError(err instanceof Error ? err.message : 'Тапсырма белгіленбеді');
+    } finally {
+      quickWrites.current.delete(writeKey);
     }
   };
 
   // Mark all attended
   const handleMarkAllCompleted = async () => {
-    const promises = students.map(async (student) => {
-      if (lessonStatuses[student.id] !== 'COMPLETED') {
-        setLessonStatuses((prev) => ({ ...prev, [student.id]: 'COMPLETED' }));
-        return learningApi.saveLesson(student.id, selectedDate, { status: 'COMPLETED' });
-      }
-    });
-
-    try {
-      await Promise.all(promises);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.batchSaveError);
-    }
+    if (loadedView !== viewKey) return;
+    await Promise.all(students
+      .filter((student) => lessonStatuses[student.id] !== 'COMPLETED')
+      .map((student) => handleStatusChange(student.id, 'COMPLETED')));
   };
 
   // Date jump helpers
@@ -260,13 +250,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
   };
 
   // Format date display
-  const dateObj = new Date(`${selectedDate}T00:00:00Z`);
-  const formattedDate = new Intl.DateTimeFormat(language === 'kk' ? 'kk-KZ' : 'ru-RU', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(dateObj);
+  const formattedDate = formatDate(selectedDate);
 
   // Group stats calculation for the selected date
   const stats = useMemo(() => {
@@ -465,7 +449,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
             </div>
 
             {/* Daily Summary Statistics Chips */}
-            {students.length > 0 && (
+            {students.length > 0 && loadedView === viewKey && (
               <div
                 style={{
                   display: 'grid',
@@ -566,6 +550,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
 
               <button
                 onClick={handleMarkAllCompleted}
+                disabled={loadedView !== viewKey || savingAttendance.length > 0}
                 className="btn btn-secondary"
                 style={{
                   minHeight: '36px',
@@ -617,9 +602,9 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
             </div>
 
             {/* Loading or List */}
-            {isLoading ? (
+            {isLoading && loadedView !== viewKey ? (
               <LoadingSpinner message={t.groupStudentsLoadingMsg} />
-            ) : visibleStudents.length === 0 ? (
+            ) : loadedView !== viewKey ? null : visibleStudents.length === 0 ? (
               <div
                 style={{
                   textAlign: 'center',
@@ -726,6 +711,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
                         {/* Quick Attendance Marker */}
                         <div style={{ flexShrink: 0 }}>
                           <LessonMarker
+                            disabled={savingAttendance.includes(student.id)}
                             currentStatus={currentAttendance}
                             onSelectStatus={(status) => handleStatusChange(student.id, status)}
                           />
@@ -1005,7 +991,9 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
         )}
 
         {/* -------------------- VIEW 2: WEEKLY TABLE VIEW -------------------- */}
-        {viewMode === 'weekly' && (
+        {viewMode === 'weekly' && (isLoading && loadedView !== viewKey ? (
+          <LoadingSpinner message={t.journalLoadingMsg} />
+        ) : loadedView !== viewKey ? null : (
           <WeeklyJournalTable
             students={students}
             weekDates={weekDates}
@@ -1025,7 +1013,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
             onCurrentWeek={handleCurrentWeek}
             isCurrentWeek={currentWeekMonday === getWeekDates(todayStr)[0]}
           />
-        )}
+        ))}
       </div>
 
       {/* Journal Entry Modal */}
@@ -1037,10 +1025,7 @@ export const GroupScreen: React.FC<GroupScreenProps> = ({
           date={modalState.date}
           initialType={modalState.type}
           entry={modalState.entry}
-          onSuccess={() => {
-            loadDailyData();
-            if (viewMode === 'weekly') loadWeeklyData();
-          }}
+          onSuccess={loadViewData}
         />
       )}
     </div>

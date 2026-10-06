@@ -89,8 +89,8 @@ class TeacherProfileService {
         List<Long> ids = assignments.findByTeacherId(teacher.id).stream().map(item -> item.groupId).distinct().toList();
         List<String> codes = groups.findAllById(ids).stream().map(group -> group.code).sorted().toList();
         long studentCount = ids.isEmpty() ? 0 : avatars.countStudents(ids, Role.STUDENT, AccountStatus.ACTIVE);
-        String avatarUrl = avatars.findById(teacher.id).map(avatar ->
-                "/api/teacher/profile/avatar?v=" + avatar.updatedAt.toEpochMilli()).orElse(null);
+        String avatarUrl = avatars.findUpdatedAtByTeacherId(teacher.id).map(updatedAt ->
+                "/api/teacher/profile/avatar?v=" + updatedAt.toEpochMilli()).orElse(null);
         String email = teacher.recoveryEmail != null ? teacher.recoveryEmail
                 : teacher.email.contains("@") ? teacher.email : null;
         return new TeacherProfileDtos.ProfileView(teacher.id, teacher.fullName, teacher.role, teacher.email,

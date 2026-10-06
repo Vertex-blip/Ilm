@@ -58,8 +58,8 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
     setIsActionLoading(true);
     try {
       await studentApi.deleteStudent(rejectingStudent.id);
+      setStudents((list) => list.filter((student) => student.id !== rejectingStudent.id));
       setRejectingStudent(null);
-      await fetchStudents();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t.rejectError);
     } finally {
@@ -217,7 +217,7 @@ export const StudentsListScreen: React.FC<StudentsListScreenProps> = ({
         </div>
 
         {/* List Content */}
-        {isLoading ? (
+        {isLoading && students.length === 0 ? (
           <LoadingSpinner message={t.studentsLoadingMsg} />
         ) : filteredList.length === 0 ? (
           <div
