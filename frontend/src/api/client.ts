@@ -23,10 +23,17 @@ const AUTH_TIMEOUT_MS = 35_000;
 const REQUEST_TIMEOUT_MS = 60_000;
 const AI_TIMEOUT_MS = 110_000;
 
-function requestTimeout(endpoint: string): AbortSignal {
+function requestTimeout(endpoint: string): { signal: AbortSignal; cancel: () => void } {
   const duration = endpoint.startsWith('/api/ai/') ? AI_TIMEOUT_MS
     : endpoint.startsWith('/api/auth/') ? AUTH_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
-  return AbortSignal.timeout(duration);
+  if (typeof AbortSignal.timeout === 'function') {
+    return { signal: AbortSignal.timeout(duration), cancel: () => {} };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException('The operation timed out', 'TimeoutError'));
+  }, duration);
+  return { signal: controller.signal, cancel: () => clearTimeout(timer) };
 }
 
 /**
@@ -45,11 +52,13 @@ export async function getCsrfToken(forceFresh = false): Promise<string> {
   }
 
   const promise = (async () => {
+    const timeout = requestTimeout('/api/auth/csrf');
+    const combined = mergeSignals(sessionManager.getAbortSignal(), timeout.signal);
     try {
       const response = await fetch('/api/auth/csrf', {
         method: 'GET',
         credentials: 'include',
-        signal: mergeSignals(sessionManager.getAbortSignal(), requestTimeout('/api/auth/csrf')),
+        signal: combined.signal,
       });
 
       if (!response.ok) {
@@ -64,10 +73,13 @@ export async function getCsrfToken(forceFresh = false): Promise<string> {
       return data.token;
     } catch (err) {
       if (!isSessionOrAbortError(err)) console.error('Error obtaining CSRF token:', err);
-      if (err instanceof Error && err.name === 'TimeoutError') {
+      if (timeout.signal.aborted || (err instanceof Error && err.name === 'TimeoutError')) {
         throw new ApiError(0, 'Сервер ұзақ жауап берді. Қайта байқап көріңіз.', 'Байланыс қатесі');
       }
       throw err;
+    } finally {
+      combined.dispose();
+      timeout.cancel();
     }
   })();
 
@@ -97,20 +109,33 @@ export interface RequestOptions extends RequestInit {
   skipGenerationCheck?: boolean;
 }
 
-function mergeSignals(sig1: AbortSignal, sig2?: AbortSignal | null): AbortSignal {
-  if (!sig2) return sig1;
+function mergeSignals(...signals: Array<AbortSignal | undefined | null>): {
+  signal: AbortSignal;
+  dispose: () => void;
+} {
+  const activeSignals = signals.filter((signal): signal is AbortSignal => !!signal);
+  if (activeSignals.length === 1) return { signal: activeSignals[0], dispose: () => {} };
   if (typeof AbortSignal.any === 'function') {
-    return AbortSignal.any([sig1, sig2]);
+    return { signal: AbortSignal.any(activeSignals), dispose: () => {} };
   }
   const controller = new AbortController();
-  const onAbort = () => controller.abort();
-  if (sig1.aborted || sig2.aborted) {
-    controller.abort();
-    return controller.signal;
+  const listeners = activeSignals.map((signal) => {
+    const onAbort = () => {
+      controller.abort(signal.reason);
+      dispose();
+    };
+    return { signal, onAbort };
+  });
+  const dispose = () => {
+    for (const { signal, onAbort } of listeners) signal.removeEventListener('abort', onAbort);
+  };
+  const alreadyAborted = activeSignals.find((signal) => signal.aborted);
+  if (alreadyAborted) {
+    controller.abort(alreadyAborted.reason);
+  } else {
+    for (const { signal, onAbort } of listeners) signal.addEventListener('abort', onAbort, { once: true });
   }
-  sig1.addEventListener('abort', onAbort, { once: true });
-  sig2.addEventListener('abort', onAbort, { once: true });
-  return controller.signal;
+  return { signal: controller.signal, dispose };
 }
 
 /**
@@ -135,17 +160,18 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
     headers['Content-Type'] = 'application/json';
   }
 
-  let signal = mergeSignals(requestTimeout(endpoint), options.signal);
-  if (!options.skipSessionAbort) {
-    signal = mergeSignals(sessionManager.getAbortSignal(), signal);
-  }
+  const timeout = requestTimeout(endpoint);
+  const combined = mergeSignals(
+    timeout.signal, options.signal,
+    options.skipSessionAbort ? undefined : sessionManager.getAbortSignal(),
+  );
 
   try {
     const response = await fetch(endpoint, {
       ...options,
       method,
       headers,
-      signal,
+      signal: combined.signal,
       credentials: 'include', // Ensure HttpOnly session cookies are transmitted
     });
 
@@ -230,6 +256,9 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
     if (error instanceof ApiError || error instanceof SessionExpiredError) {
       throw error;
     }
+    if (timeout.signal.aborted || (error instanceof Error && error.name === 'TimeoutError')) {
+      throw new ApiError(0, 'Сервер ұзақ жауап берді. Қайта байқап көріңіз.', 'Байланыс қатесі');
+    }
     if (isSessionOrAbortError(error)) {
       throw error;
     }
@@ -239,5 +268,8 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
       'Интернет немесе сервермен байланыс жоқ. Қосылымды тексеріңіз.',
       'Байланыс қатесі'
     );
+  } finally {
+    combined.dispose();
+    timeout.cancel();
   }
 }

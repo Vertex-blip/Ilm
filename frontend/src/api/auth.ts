@@ -1,5 +1,9 @@
 import { request, ApiError } from './client';
 import type { LoginPayload, RegisterPayload, UserView } from '../types/api';
+import { sessionManager } from './sessionManager';
+
+let pendingCurrentUser: { generation: number; promise: Promise<UserView> } | null = null;
+sessionManager.registerCacheClear(() => { pendingCurrentUser = null; });
 
 export const authApi = {
   login: async (payload: LoginPayload): Promise<UserView> => {
@@ -58,10 +62,20 @@ export const authApi = {
     }
   },
 
-  me: async (): Promise<UserView> => {
-    return request<UserView>('/api/auth/me', {
+  me: (): Promise<UserView> => {
+    const generation = sessionManager.getGeneration();
+    if (pendingCurrentUser?.generation === generation) return pendingCurrentUser.promise;
+
+    // Share only an in-flight check; completed auth results are never cached.
+    const promise = request<UserView>('/api/auth/me', {
       method: 'GET',
     });
+    pendingCurrentUser = { generation, promise };
+    const clearPending = () => {
+      if (pendingCurrentUser?.promise === promise) pendingCurrentUser = null;
+    };
+    void promise.then(clearPending, clearPending);
+    return promise;
   },
 
   changePassword: (currentPassword: string, newPassword: string): Promise<UserView> =>

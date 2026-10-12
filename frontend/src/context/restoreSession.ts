@@ -9,8 +9,24 @@ export type RestoreSessionResult =
   | { status: 'error'; message: string }
   | { status: 'ignored' };
 
-export async function restoreSession(): Promise<RestoreSessionResult> {
+let pendingRestoration: { generation: number; promise: Promise<RestoreSessionResult> } | null = null;
+sessionManager.registerCacheClear(() => { pendingRestoration = null; });
+
+export function restoreSession(): Promise<RestoreSessionResult> {
   const generation = sessionManager.getGeneration();
+  if (pendingRestoration?.generation === generation) return pendingRestoration.promise;
+
+  // Repeated mounts must share identity synchronization as well as the request.
+  const promise = restoreSessionForGeneration(generation);
+  pendingRestoration = { generation, promise };
+  const clearPending = () => {
+    if (pendingRestoration?.promise === promise) pendingRestoration = null;
+  };
+  void promise.then(clearPending, clearPending);
+  return promise;
+}
+
+async function restoreSessionForGeneration(generation: number): Promise<RestoreSessionResult> {
   try {
     const user = await authApi.me();
     if (!sessionManager.isCurrentGeneration(generation)) return { status: 'ignored' };

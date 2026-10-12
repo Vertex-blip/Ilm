@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { lazy, useState, useEffect } from 'react';
 import { AuthProvider } from './context/AuthContext';
 import { useAuth } from './context/useAuth';
 import { LanguageProvider } from './context/LanguageContext';
@@ -8,33 +8,34 @@ import { LoadingSpinner } from './components/common/LoadingSpinner';
 import { BottomNav } from './components/common/BottomNav';
 import type { ActiveTab } from './components/common/BottomNav';
 import { ErrorBanner } from './components/common/ErrorBanner';
+import { ScreenBoundary } from './components/common/ScreenBoundary';
 
 // Auth Screens
 import { LoginScreen } from './screens/auth/LoginScreen';
-import { RegisterScreen } from './screens/auth/RegisterScreen';
 import { PendingScreen } from './screens/auth/PendingScreen';
 import { BlockedScreen } from './screens/auth/BlockedScreen';
-import { ChangePasswordScreen } from './screens/auth/ChangePasswordScreen';
-import { RecoveryScreen } from './screens/auth/RecoveryScreen';
-import { TeachersScreen } from './screens/admin/TeachersScreen';
 import { request } from './api/client';
 
 // Teacher Screens
 import { TeacherDashboard } from './screens/teacher/TeacherDashboard';
-import { GroupScreen } from './screens/teacher/GroupScreen';
-import { StudentsListScreen } from './screens/teacher/StudentsListScreen';
-import { StudentProfileScreen } from './screens/teacher/StudentProfileScreen';
-import { TeacherQuranScreen } from './screens/teacher/TeacherQuranScreen';
-import { StatisticsScreen } from './screens/teacher/StatisticsScreen';
-import { IlmAiScreen } from './screens/teacher/IlmAiScreen';
 
 // Student Screens
 import { StudentHomeScreen } from './screens/student/StudentHomeScreen';
-import { StudentLessonsScreen } from './screens/student/StudentLessonsScreen';
-import { StudentQuranScreen } from './screens/student/StudentQuranScreen';
 
-// Shared
-import { ProfileScreen } from './screens/shared/ProfileScreen';
+// Keep login and both home screens ready; download other screens when opened.
+const RegisterScreen = lazy(() => import('./screens/auth/RegisterScreen').then((m) => ({ default: m.RegisterScreen })));
+const ChangePasswordScreen = lazy(() => import('./screens/auth/ChangePasswordScreen').then((m) => ({ default: m.ChangePasswordScreen })));
+const RecoveryScreen = lazy(() => import('./screens/auth/RecoveryScreen').then((m) => ({ default: m.RecoveryScreen })));
+const TeachersScreen = lazy(() => import('./screens/admin/TeachersScreen').then((m) => ({ default: m.TeachersScreen })));
+const GroupScreen = lazy(() => import('./screens/teacher/GroupScreen').then((m) => ({ default: m.GroupScreen })));
+const StudentsListScreen = lazy(() => import('./screens/teacher/StudentsListScreen').then((m) => ({ default: m.StudentsListScreen })));
+const StudentProfileScreen = lazy(() => import('./screens/teacher/StudentProfileScreen').then((m) => ({ default: m.StudentProfileScreen })));
+const TeacherQuranScreen = lazy(() => import('./screens/teacher/TeacherQuranScreen').then((m) => ({ default: m.TeacherQuranScreen })));
+const StatisticsScreen = lazy(() => import('./screens/teacher/StatisticsScreen').then((m) => ({ default: m.StatisticsScreen })));
+const IlmAiScreen = lazy(() => import('./screens/teacher/IlmAiScreen').then((m) => ({ default: m.IlmAiScreen })));
+const StudentLessonsScreen = lazy(() => import('./screens/student/StudentLessonsScreen').then((m) => ({ default: m.StudentLessonsScreen })));
+const StudentQuranScreen = lazy(() => import('./screens/student/StudentQuranScreen').then((m) => ({ default: m.StudentQuranScreen })));
+const ProfileScreen = lazy(() => import('./screens/shared/ProfileScreen').then((m) => ({ default: m.ProfileScreen })));
 
 type TeacherSubScreen =
   | { type: 'none' }
@@ -151,6 +152,7 @@ const MainContent: React.FC = () => {
       <div className="app-container" key={user.id}>
         {globalErrorBanner}
         <div className="main-content-scroll" role="main">
+          <ScreenBoundary resetKey={studentTab}>
           {studentTab === 'home' && (
             <StudentHomeScreen
               onNavigateTab={(tab) => setStudentTab(tab)}
@@ -159,6 +161,7 @@ const MainContent: React.FC = () => {
           {studentTab === 'lessons' && <StudentLessonsScreen />}
           {studentTab === 'quran' && <StudentQuranScreen />}
           {studentTab === 'profile' && <ProfileScreen />}
+          </ScreenBoundary>
         </div>
         <BottomNav activeTab={studentTab} onChangeTab={setStudentTab} />
       </div>
@@ -177,6 +180,7 @@ const MainContent: React.FC = () => {
         </div>
       )}
       <div className="main-content-scroll" role="main">
+        <ScreenBoundary resetKey={`${adminTeachers}:${teacherTab}:${teacherSubScreen.type}`}>
         {adminTeachers && user.role === 'ADMIN' ? <TeachersScreen /> : <>
         {/* Subscreens take precedence */}
         {teacherSubScreen.type === 'group' && (
@@ -234,6 +238,7 @@ const MainContent: React.FC = () => {
           </>
         )}
         </>}
+        </ScreenBoundary>
       </div>
 
       {/* Navigation stays accessible on profiles and long screens. */}
@@ -266,5 +271,7 @@ export default function App() {
 
 const SessionContent: React.FC = () => {
   const { user } = useAuth();
-  return <MainContent key={`${user?.id ?? 'anonymous'}:${user?.role ?? ''}`} />;
+  return <ScreenBoundary resetKey={`${user?.id ?? 'anonymous'}:${user?.role ?? ''}`} fullScreen>
+    <MainContent key={`${user?.id ?? 'anonymous'}:${user?.role ?? ''}`} />
+  </ScreenBoundary>;
 };

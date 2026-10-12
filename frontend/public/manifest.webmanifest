@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "ILM — Медресе білім басқару жүйесі",
+  "short_name": "ILM",
+  "lang": "kk",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F9F9F7",
+  "theme_color": "#134E3F",
+  "icons": [
+    { "src": "/ilm-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
