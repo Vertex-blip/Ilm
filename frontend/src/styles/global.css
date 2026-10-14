@@ -333,6 +333,12 @@ input, textarea, p, span, h1, h2, h3, h4 {
   background-color: var(--color-surface-subtle);
 }
 
+.modal-context {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+
 .modal-body {
   padding: 20px;
   overflow-y: auto;

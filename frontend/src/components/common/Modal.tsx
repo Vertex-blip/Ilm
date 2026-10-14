@@ -5,10 +5,11 @@ interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
+  headerContent?: React.ReactNode;
   children: React.ReactNode;
 }
 
-export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
+export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, headerContent, children }) => {
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
@@ -36,6 +37,8 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
             <IconCross size={18} />
           </button>
         </div>
+
+        {headerContent && <div className="modal-context">{headerContent}</div>}
 
         {/* Modal Body */}
         <div className="modal-body">

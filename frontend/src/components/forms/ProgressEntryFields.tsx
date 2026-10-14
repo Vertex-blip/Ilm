@@ -128,11 +128,14 @@ export function ProgressEntryFields({ value, type, onChange, onError }: Progress
             : 'Бір жарым бет үшін 1.5 немесе 1,5 жазыңыз.'}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
-          {[0.5, 1, 1.5, 2].map((preset) => (
+          {(type === 'REVISION'
+            ? [{ label: '5', count: 5 }, { label: '10', count: 10 }, { label: '15', count: 15 }, { label: '1 пара', count: 20 }, { label: '2 пара', count: 40 }]
+            : [{ label: '0.5 бет', count: 0.5 }, { label: '1 бет', count: 1 }, { label: '1.5 бет', count: 1.5 }, { label: '2 бет', count: 2 }]
+          ).map(({ label, count: preset }) => (
             <button key={preset} type="button" onClick={() => selectCount(preset)}
-              aria-label={`${preset} бет`} className="btn btn-secondary"
+              aria-label={type === 'REVISION' && preset < 20 ? `${label} бет` : label} className="btn btn-secondary"
               style={{ padding: '6px 12px', minHeight: '34px', fontSize: '13px' }}>
-              {preset} бет
+              {label}
             </button>
           ))}
         </div>

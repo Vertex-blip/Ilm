@@ -200,16 +200,17 @@ export const JournalEntryModal: React.FC<JournalEntryModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={entry ? 'Тапсырманы өзгерту' : 'Тапсырманы жазу'}
+      headerContent={(
+        <>
+          <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
+            {student.fullName}
+          </div>
+          <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
+            {formattedDate} · {student.groupCode ? groupLabel(student.groupCode) : 'Топсыз'}
+          </div>
+        </>
+      )}
     >
-      <div style={{ marginBottom: '14px', borderBottom: '1px solid var(--color-border)', paddingBottom: '10px' }}>
-        <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
-          {student.fullName}
-        </div>
-        <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
-          {formattedDate} · {student.groupCode ? groupLabel(student.groupCode) : 'Топсыз'}
-        </div>
-      </div>
-
       {error && (
         <div
           role="alert"
