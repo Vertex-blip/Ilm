@@ -120,6 +120,35 @@ class QueryPerformanceIntegrationTests {
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_BLOCKED"));
     }
 
+    @Test void sessionRestorationReadsAccountOnceAndChecksChangesOnEveryRequest() throws Exception {
+        SqlCapture.start();
+        mvc.perform(get("/api/auth/me").with(user(teacher.email).roles("TEACHER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(teacher.id))
+                .andExpect(jsonPath("$.role").value("TEACHER"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+        assertThat(SqlCapture.queries()).hasSize(1);
+
+        SqlCapture.stop();
+        teacher.role = Role.STUDENT;
+        teacher.status = AccountStatus.PENDING;
+        users.save(teacher);
+        SqlCapture.start();
+        mvc.perform(get("/api/auth/me").with(user(teacher.email).roles("TEACHER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("STUDENT"))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+        assertThat(SqlCapture.queries()).hasSize(1);
+        mvc.perform(get("/api/students").with(user(teacher.email).roles("TEACHER")))
+                .andExpect(status().isForbidden());
+
+        SqlCapture.stop();
+        teacher.status = AccountStatus.BLOCKED;
+        users.save(teacher);
+        SqlCapture.start();
+        mvc.perform(get("/api/auth/me").with(user(teacher.email).roles("TEACHER")))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_BLOCKED"));
+        assertThat(SqlCapture.queries()).hasSize(1);
+    }
+
     @Test void noAssignedGroupsDenyAllStudentAndJournalRows() throws Exception {
         createProgress(student, LocalDate.of(2026, 9, 21));
         assignments.deleteAll();

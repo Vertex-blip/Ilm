@@ -14,6 +14,7 @@ import { ScreenBoundary } from './components/common/ScreenBoundary';
 import { LoginScreen } from './screens/auth/LoginScreen';
 import { PendingScreen } from './screens/auth/PendingScreen';
 import { BlockedScreen } from './screens/auth/BlockedScreen';
+import { SessionRestoreScreen } from './screens/auth/SessionRestoreScreen';
 import { request } from './api/client';
 
 // Teacher Screens
@@ -44,7 +45,7 @@ type TeacherSubScreen =
   | { type: 'quran' };
 
 const MainContent: React.FC = () => {
-  const { user, isLoading, error, clearError } = useAuth();
+  const { user, isLoading, error, restoreError, refreshUser, clearError } = useAuth();
   const { t } = useLanguage();
 
   // Auth flow state
@@ -93,6 +94,14 @@ const MainContent: React.FC = () => {
     return (
       <div className="app-container" style={{ justifyContent: 'center', alignItems: 'center' }}>
         <LoadingSpinner message={t.loading} fullScreen={true} />
+      </div>
+    );
+  }
+
+  if (!user && restoreError) {
+    return (
+      <div className="app-container" style={{ maxWidth: '460px' }}>
+        <SessionRestoreScreen message={restoreError} isPending={!error} onRetry={() => void refreshUser()} onLogin={clearError} />
       </div>
     );
   }

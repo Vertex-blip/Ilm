@@ -82,7 +82,10 @@ class AuthController {
     }
 
     @GetMapping("/me")
-    ApiDtos.UserView me() { return AuthService.view(auth.current()); }
+    ApiDtos.UserView me(HttpServletRequest request) {
+        Object currentUser = request.getAttribute(ActiveAccountFilter.CURRENT_USER_VIEW_ATTRIBUTE);
+        return currentUser instanceof ApiDtos.UserView view ? view : AuthService.view(auth.current());
+    }
 
     @PostMapping("/change-password")
     ApiDtos.UserView changePassword(@Valid @RequestBody ApiDtos.ChangePassword input) {

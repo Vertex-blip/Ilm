@@ -8,14 +8,27 @@ import { restoreSession } from './restoreSession';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserView | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(() => {
+  const [expectsSession] = useState(() => {
     try { return localStorage.getItem('ilm-session-hint') === '1'; } catch { return false; }
   });
+  const [isLoading, setIsLoading] = useState(expectsSession);
   const [error, setError] = useState<string | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!expectsSession || !isLoading || user) return;
+    // Keep the live check running while giving a slow connection a way forward.
+    const timer = setTimeout(() => {
+      setRestoreError('Серверге қосылу ұзаққа созылды. Жауап келгенде автоматты түрде ашылады.');
+      setIsLoading(false);
+    }, 6_000);
+    return () => clearTimeout(timer);
+  }, [expectsSession, isLoading, user]);
 
   const refreshUser = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setRestoreError(null);
     const requestGen = sessionManager.getGeneration();
     try {
       const currentUser = await authApi.me();
@@ -25,6 +38,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       sessionManager.syncUser(currentUser);
       setUser(currentUser);
+      setRestoreError(null);
+      try { localStorage.setItem('ilm-session-hint', '1'); } catch { /* storage unavailable */ }
       setIsLoading(false);
     } catch (err) {
       if (!sessionManager.isCurrentGeneration(requestGen) || isSessionOrAbortError(err)) {
@@ -35,9 +50,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (err.status === 401 || err.status === 403) {
           sessionManager.syncUser(null);
           setUser(null);
+          setRestoreError(null);
+          try { localStorage.removeItem('ilm-session-hint'); } catch { /* storage unavailable */ }
           setIsLoading(false);
         } else {
           setError(err.message);
+          if (expectsSession) setRestoreError(err.message);
         }
       } else {
         sessionManager.syncUser(null);
@@ -49,11 +67,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsLoading(false);
       }
     }
-  }, []);
+  }, [expectsSession]);
 
   useEffect(() => sessionManager.onExpired(() => {
     setUser(null);
     setError(null);
+    setRestoreError(null);
     setIsLoading(false);
     try { localStorage.removeItem('ilm-session-hint'); } catch { /* storage unavailable */ }
   }), []);
@@ -64,17 +83,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!active || result.status === 'ignored') return;
       if (result.status === 'authenticated') {
         setUser(result.user);
+        setRestoreError(null);
         try { localStorage.setItem('ilm-session-hint', '1'); } catch { /* storage unavailable */ }
       }
       if (result.status === 'anonymous') {
         setUser(null);
+        setRestoreError(null);
         try { localStorage.removeItem('ilm-session-hint'); } catch { /* storage unavailable */ }
       }
-      if (result.status === 'error') setError(result.message);
+      if (result.status === 'error') {
+        setError(result.message);
+        if (expectsSession) setRestoreError(result.message);
+      }
       setIsLoading(false);
     });
     return () => { active = false; };
-  }, []);
+  }, [expectsSession]);
 
   const login = async (payload: LoginPayload): Promise<UserView> => {
     setError(null);
@@ -82,6 +106,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const loggedInUser = await authApi.login(payload);
       sessionManager.onLogin(loggedInUser);
       setUser(loggedInUser);
+      setRestoreError(null);
       try { localStorage.setItem('ilm-session-hint', '1'); } catch { /* storage unavailable */ }
       return loggedInUser;
     } catch (err) {
@@ -101,6 +126,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Backend automatically sets new registrations to status PENDING
       sessionManager.onLogin(newUser);
       setUser(newUser);
+      setRestoreError(null);
       try { localStorage.setItem('ilm-session-hint', '1'); } catch { /* storage unavailable */ }
       return newUser;
     } catch (err) {
@@ -123,6 +149,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       sessionManager.onLogout();
       setUser(null);
       setError(null);
+      setRestoreError(null);
       try { localStorage.removeItem('ilm-session-hint'); } catch { /* storage unavailable */ }
     } catch (err) {
       // 3. If logout is not confirmed, DO NOT pretend logout succeeded
@@ -136,7 +163,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const clearError = () => setError(null);
+  const clearError = () => {
+    setError(null);
+    setRestoreError(null);
+  };
 
   return (
     <AuthContext.Provider
@@ -144,6 +174,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         isLoading,
         error,
+        restoreError,
         login,
         register,
         logout,

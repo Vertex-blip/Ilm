@@ -134,6 +134,34 @@ describe('Fast and safe session startup', () => {
     }
   });
 
+  it('retries a timed-out session check without logging out or requiring a login request', async () => {
+    const originalTimeout = Object.getOwnPropertyDescriptor(AbortSignal, 'timeout')!;
+    const timeouts: AbortController[] = [];
+    const endpoints: string[] = [];
+    Object.defineProperty(AbortSignal, 'timeout', {
+      configurable: true, value: () => {
+        const controller = new AbortController();
+        timeouts.push(controller);
+        return controller.signal;
+      },
+    });
+    globalThis.fetch = async (url, options) => {
+      endpoints.push(String(url));
+      return endpoints.length === 1 ? abortableFetch(url, options) : json(teacher);
+    };
+    try {
+      const generation = sessionManager.getGeneration();
+      const first = restoreSession();
+      timeouts[0].abort(new DOMException('The operation timed out', 'TimeoutError'));
+      assert.equal((await first).status, 'error');
+      assert.equal(sessionManager.getGeneration(), generation);
+      assert.deepEqual(await restoreSession(), { status: 'authenticated', user: teacher });
+      assert.deepEqual(endpoints, ['/api/auth/me', '/api/auth/me']);
+    } finally {
+      Object.defineProperty(AbortSignal, 'timeout', originalTimeout);
+    }
+  });
+
   it('a legacy fetch that reports only AbortError still settles an auth timeout', async () => {
     const originalTimeout = Object.getOwnPropertyDescriptor(AbortSignal, 'timeout')!;
     const timeout = new AbortController();
@@ -185,8 +213,11 @@ describe('Fast and safe session startup', () => {
     const originalAny = Object.getOwnPropertyDescriptor(AbortSignal, 'any')!;
     const originalTimeout = Object.getOwnPropertyDescriptor(AbortSignal, 'timeout')!;
     const timeout = new AbortController();
+    const durations: number[] = [];
     Object.defineProperty(AbortSignal, 'any', { configurable: true, value: undefined });
-    Object.defineProperty(AbortSignal, 'timeout', { configurable: true, value: () => timeout.signal });
+    Object.defineProperty(AbortSignal, 'timeout', {
+      configurable: true, value: (duration: number) => { durations.push(duration); return timeout.signal; },
+    });
     globalThis.fetch = abortableFetch;
     try {
       const pending = getCsrfToken();
@@ -194,6 +225,7 @@ describe('Fast and safe session startup', () => {
         error instanceof ApiError && error.status === 0 && error.message.includes('Сервер ұзақ'));
       timeout.abort(new DOMException('The operation timed out', 'TimeoutError'));
       await failure;
+      assert.deepEqual(durations, [35_000]);
     } finally {
       Object.defineProperty(AbortSignal, 'any', originalAny);
       Object.defineProperty(AbortSignal, 'timeout', originalTimeout);

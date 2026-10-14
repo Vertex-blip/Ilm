@@ -13,6 +13,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 class ActiveAccountFilter extends OncePerRequestFilter {
+    static final String CURRENT_USER_VIEW_ATTRIBUTE = ActiveAccountFilter.class.getName() + ".currentUserView";
     private final UserRepository users;
     ActiveAccountFilter(UserRepository users) {
         this.users = users;
@@ -42,6 +43,8 @@ class ActiveAccountFilter extends OncePerRequestFilter {
             if (refreshed instanceof CredentialsContainer credentials) credentials.eraseCredentials();
             SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                     refreshed, null, refreshed.getAuthorities()));
+            // Reuse this request's validated account for session restoration without another database read.
+            request.setAttribute(CURRENT_USER_VIEW_ATTRIBUTE, AuthService.view(user));
         }
         chain.doFilter(request, response);
     }

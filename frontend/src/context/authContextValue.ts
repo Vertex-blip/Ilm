@@ -5,6 +5,7 @@ export interface AuthContextType {
   user: UserView | null;
   isLoading: boolean;
   error: string | null;
+  restoreError: string | null;
   login: (payload: LoginPayload) => Promise<UserView>;
   register: (payload: RegisterPayload) => Promise<UserView>;
   logout: () => Promise<void>;
