@@ -41,9 +41,10 @@ mv -Tf -- "$ACTIVE_PROXY.next" "$ACTIVE_PROXY"
 if ! nginx -t || ! systemctl reload nginx; then
     die "Candidate activation failed; recovering the previous route."
 fi
-# Verify the real TLS vhost locally without changing public DNS or relying on its propagation.
+# A graceful Nginx reload briefly leaves old workers serving the previous route.
+# Retry transient HTTP errors while verifying the real TLS vhost locally.
 host=${ILM_PUBLIC_URL#https://}
-if ! curl --fail --silent --show-error --max-time 12 --resolve "$host:443:127.0.0.1" "$ILM_PUBLIC_URL/api/health" >/dev/null; then
+if ! curl --fail --silent --show-error --max-time 4 --retry 5 --retry-delay 1 --retry-max-time 12 --retry-connrefused --resolve "$host:443:127.0.0.1" "$ILM_PUBLIC_URL/api/health" >/dev/null; then
     die "Candidate TLS health check failed; recovering the previous route."
 fi
 printf '%s\n' "$previous" > "$STATE_DIR/previous-proxy.next"
