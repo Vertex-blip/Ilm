@@ -10,8 +10,9 @@ RUN npm run build
 
 # Use the official nginx/nginx-unprivileged Alpine image, reviewed and pinned by digest.
 FROM ${NGINX_IMAGE} AS runtime
-COPY deploy/digitalocean/nginx.conf /etc/nginx/nginx.conf
-COPY --from=build /build/dist/ /usr/share/nginx/html/
+# Archive extraction may use a private umask; make public runtime files readable.
+COPY --chmod=0444 deploy/digitalocean/nginx.conf /etc/nginx/nginx.conf
+COPY --from=build --chown=101:101 /build/dist/ /usr/share/nginx/html/
 USER 101:101
 EXPOSE 8080
 # Avoid startup scripts mutating read-only image configuration.
