@@ -143,6 +143,11 @@ function mergeSignals(...signals: Array<AbortSignal | undefined | null>): {
  */
 export async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
   const requestGen = sessionManager.getGeneration();
+  const assertCurrentSession = () => {
+    if (!options.skipGenerationCheck && !sessionManager.isCurrentGeneration(requestGen)) {
+      throw new SessionExpiredError('Request discarded because session changed');
+    }
+  };
   const method = (options.method || 'GET').toUpperCase();
   const requiresCsrf = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
 
@@ -160,6 +165,10 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
     headers['Content-Type'] = 'application/json';
   }
 
+  // Awaiting a cached CSRF token still yields: never send an old account's write
+  // using the cookies or abort signal of a newly signed-in account.
+  assertCurrentSession();
+
   const timeout = requestTimeout(endpoint);
   const combined = mergeSignals(
     timeout.signal, options.signal,
@@ -176,9 +185,7 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
     });
 
     // Check generation immediately after response
-    if (!options.skipGenerationCheck && !sessionManager.isCurrentGeneration(requestGen)) {
-      throw new SessionExpiredError('Request discarded because session changed');
-    }
+    assertCurrentSession();
 
     if (response.status === 204) {
       return {} as T;
@@ -203,17 +210,23 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
         }
       }
 
+      // Headers can arrive before the body. An older response must not retry a
+      // write or expire the current account while its error body was streaming.
+      assertCurrentSession();
+
       // Retry only a rejected CSRF check; never replay a forbidden write.
       if (response.status === 403 && requiresCsrf && !options.isRetry &&
           (errorCode === 'CSRF_INVALID' || errorMessage === 'Invalid CSRF token')) {
         invalidateCsrfToken();
         await getCsrfToken(true);
+        assertCurrentSession();
         return request<T>(endpoint, { ...options, isRetry: true });
       }
 
       const publicAuth = endpoint === '/api/auth/login' || endpoint === '/api/auth/register'
         || endpoint.startsWith('/api/auth/recovery/');
-      if (response.status === 401 && !publicAuth && sessionManager.getUserIdentity()) {
+      if (response.status === 401 && !publicAuth && sessionManager.isCurrentGeneration(requestGen)
+          && sessionManager.getUserIdentity()) {
         sessionManager.expireSession();
         if (endpoint !== '/api/auth/logout' && !options.skipGenerationCheck) {
           throw new SessionExpiredError();
@@ -242,17 +255,11 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
       throw new ApiError(response.status, errorMessage, errorTitle, errorCode);
     }
 
-    // Verify generation again before parsing data
-    if (!options.skipGenerationCheck && !sessionManager.isCurrentGeneration(requestGen)) {
-      throw new SessionExpiredError('Request discarded because session changed');
-    }
-
-    if (isJson) {
-      return (await response.json()) as T;
-    }
-
-    return (await response.text()) as unknown as T;
+    const data = isJson ? await response.json() : await response.text();
+    assertCurrentSession();
+    return data as T;
   } catch (error) {
+    assertCurrentSession();
     if (error instanceof ApiError || error instanceof SessionExpiredError) {
       throw error;
     }

@@ -1,0 +1,9 @@
+# An operator completes this ONLY after the documented backup AND restore drill.
+# It is a release gate, not a substitute for the actual backup or proof of its contents.
+SOURCE_DATABASE_ID=REPLACE_WITH_VERIFIED_SUPABASE_REF
+RESTORE_DATABASE_ID=isolated-disposable-restore-database
+BACKUP_SHA256=REPLACE_WITH_64_HEX_DIGEST
+BACKUP_PATH=/var/backups/ilm-medrese/REPLACE_WITH_VERIFIED_ARCHIVE.dump
+RESTORE_VERIFIED_AT=REPLACE_WITH_UTC_ISO_TIMESTAMP
+MIGRATION_HISTORY_VERIFIED=yes
+DATA_AND_MEDIA_VERIFIED=yes

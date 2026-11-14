@@ -40,9 +40,14 @@ export function registerAppWorker(): void {
       // Restricted/private browsers can still use the application normally.
     });
   };
-  if ('requestIdleCallback' in window) {
-    window.requestIdleCallback(register, { timeout: 3000 });
-  } else {
-    setTimeout(register, 1000);
-  }
+  const afterLoad = () => {
+    if ('requestIdleCallback' in window) {
+      window.requestIdleCallback(register, { timeout: 5000 });
+    } else {
+      setTimeout(register, 2000);
+    }
+  };
+  // Essential first-paint resources and the Telegram SDK take priority over cache installation.
+  if (document.readyState === 'complete') afterLoad();
+  else window.addEventListener('load', afterLoad, { once: true });
 }

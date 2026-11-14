@@ -52,7 +52,7 @@ class StudentService {
     ApiDtos.StudentView own() {
         User actor = auth.current();
         if (actor.role != Role.STUDENT) throw ApiFailure.forbidden();
-        return view(actor, profile(actor.id));
+        return view(profiles.findStudentViewByUserId(actor.id).orElseThrow(ApiFailure::missing));
     }
 
     @Transactional(readOnly = true)
@@ -60,13 +60,7 @@ class StudentService {
         User actor = auth.current();
         requireStaff(actor);
         return profiles.visibleStudents(actor.id, actor.role == Role.ADMIN, Role.STUDENT, AccountStatus.PENDING)
-                .stream().map(student -> {
-            if (student.getProfileId() == null) throw ApiFailure.missing();
-            return new ApiDtos.StudentView(student.getId(), student.getEmail(), student.getFullName(),
-                    student.getStatus(), student.getGroupCode(), student.getMemorizedJuz(),
-                    student.getReinforcedJuz(), student.getNeedsRevisionJuz(), student.getTargetYears(),
-                    student.getHasPhoto(), student.getCreatedAt(), student.getUpdatedAt());
-        }).toList();
+                .stream().map(StudentService::view).toList();
     }
 
     @Transactional(readOnly = true)
@@ -255,6 +249,14 @@ class StudentService {
         String group = profile.groupId == null ? null : groups.findById(profile.groupId)
                 .orElseThrow(ApiFailure::missing).code;
         return view(user, profile, group);
+    }
+
+    private static ApiDtos.StudentView view(StudentListRow student) {
+        if (student.getProfileId() == null) throw ApiFailure.missing();
+        return new ApiDtos.StudentView(student.getId(), student.getEmail(), student.getFullName(),
+                student.getStatus(), student.getGroupCode(), student.getMemorizedJuz(),
+                student.getReinforcedJuz(), student.getNeedsRevisionJuz(), student.getTargetYears(),
+                student.getHasPhoto(), student.getCreatedAt(), student.getUpdatedAt());
     }
 
     private ApiDtos.StudentView view(User user, StudentProfile profile, String group) {

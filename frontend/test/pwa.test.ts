@@ -3,18 +3,22 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { hasTelegramLaunchParameters } from '../src/bootstrap';
+import { hasTelegramLaunchParameters, registerAppWorker } from '../src/bootstrap';
+import { selectShellAssets } from '../pwa/build';
 
 const origin = 'https://ilm.example';
 const paths = ['/index.html', '/assets/app-build.js', '/assets/style-build.css', '/ilm-logo.png'];
+const publicPaths = [...paths, '/assets/lazy-screen.js'];
 const template = readFileSync(resolve('pwa/sw.js'), 'utf8');
-const source = template.replace('__BUILD_VERSION__', 'test-build').replace('__PRECACHE_URLS__', JSON.stringify(paths));
+const source = template.replace('__BUILD_VERSION__', 'test-build')
+  .replace('__PRECACHE_URLS__', JSON.stringify(paths)).replace('__PUBLIC_URLS__', JSON.stringify(publicPaths));
 const cacheName = 'ilm-shell-test-build';
+const publicBody = (path: string) => path.endsWith('.html') ? `<meta name="ilm-build" content="test-build">${path}` : path;
 
 function publicResponse(path: string): Response {
   const type = path.endsWith('.html') ? 'text/html' : path.endsWith('.js') ? 'text/javascript'
     : path.endsWith('.css') ? 'text/css' : 'image/png';
-  return new Response(path, { headers: { 'Content-Type': type } });
+  return new Response(publicBody(path), { headers: { 'Content-Type': type } });
 }
 
 function workerHarness() {
@@ -78,7 +82,7 @@ describe('Public PWA shell cache', () => {
     await worker.lifecycle('install');
     assert.deepEqual(worker.networkCalls.map((call) => call.path), paths);
     assert.ok(worker.networkCalls.every((call) => call.options.credentials === 'omit'));
-    assert.deepEqual([...worker.storage.get(cacheName)!.keys()], paths);
+    assert.deepEqual([...worker.storage.get(cacheName)!.keys()].sort(), [...paths].sort());
   });
 
   it('consumes fetched bodies while other files wait for available HTTP connections', { timeout: 1000 }, async () => {
@@ -125,8 +129,20 @@ describe('Public PWA shell cache', () => {
     await worker.lifecycle('install');
     worker.networkCalls.length = 0;
     worker.setNetwork(async () => { throw new TypeError('offline'); });
-    assert.equal(await (await worker.request('/?tgWebAppVersion=8.0', 'navigate'))!.text(), '/index.html');
+    assert.equal(await (await worker.request('/?tgWebAppVersion=8.0', 'navigate'))!.text(), publicBody('/index.html'));
     assert.equal(await (await worker.request('/assets/app-build.js'))!.text(), '/assets/app-build.js');
+    assert.equal(worker.networkCalls.length, 0);
+  });
+
+  it('downloads a lazy screen only when opened, then serves that same build offline', async () => {
+    const worker = workerHarness();
+    await worker.lifecycle('install');
+    assert.equal(worker.networkCalls.some((call) => call.path === '/assets/lazy-screen.js'), false);
+    assert.equal(worker.storage.get(cacheName)!.has('/assets/lazy-screen.js'), false);
+    assert.equal(await (await worker.request('/assets/lazy-screen.js'))!.text(), '/assets/lazy-screen.js');
+    worker.networkCalls.length = 0;
+    worker.setNetwork(async () => { throw new TypeError('offline'); });
+    assert.equal(await (await worker.request('/assets/lazy-screen.js'))!.text(), '/assets/lazy-screen.js');
     assert.equal(worker.networkCalls.length, 0);
   });
 
@@ -153,6 +169,15 @@ describe('Public PWA shell cache', () => {
   it('rejects HTML rewritten over a missing JavaScript chunk', async () => {
     const worker = workerHarness();
     worker.setNetwork(async (path) => publicResponse(path.endsWith('.js') ? '/index.html' : path));
+    await assert.rejects(worker.lifecycle('install'), /Incomplete application shell/);
+    assert.equal(worker.storage.has(cacheName), false);
+  });
+
+  it('refuses HTML from a different release even if every asset still exists', async () => {
+    const worker = workerHarness();
+    worker.setNetwork(async (path) => path.endsWith('.html')
+      ? new Response('<meta name="ilm-build" content="another-build">', { headers: { 'Content-Type': 'text/html' } })
+      : publicResponse(path));
     await assert.rejects(worker.lifecycle('install'), /Incomplete application shell/);
     assert.equal(worker.storage.has(cacheName), false);
   });
@@ -184,10 +209,64 @@ describe('Public PWA shell cache', () => {
       worker.failStorage(operation);
       const response = (await worker.request('/', 'navigate'))!;
       assert.equal(response.status, 200);
-      assert.equal(await response.text(), '/index.html');
+      assert.equal(await response.text(), publicBody('/index.html'));
       assert.deepEqual(worker.networkCalls.map((call) => call.path), ['/index.html']);
     });
   }
+});
+
+describe('Minimal application shell manifest', () => {
+  it('includes initial JS, shared dependencies and CSS while leaving lazy-only files on demand', () => {
+    const html = '<script type="module" src="/assets/app.js"></script><link rel="stylesheet" href="/assets/main.css"><link rel="icon" href="/assets/icon.svg">';
+    const selected = selectShellAssets(html, {
+      'assets/app.js': { type: 'chunk', imports: ['assets/shared.js'], viteMetadata: { importedCss: new Set(['assets/main.css']) } },
+      'assets/shared.js': { type: 'chunk', imports: [], viteMetadata: { importedCss: new Set(['assets/shared.css']) } },
+      'assets/main.css': { type: 'asset' },
+      'assets/shared.css': { type: 'asset' },
+      'assets/lazy-screen.js': { type: 'chunk' },
+      'assets/lazy-screen.css': { type: 'asset' },
+      'assets/icon.svg': { type: 'asset' },
+    });
+    assert.deepEqual(selected, ['assets/app.js', 'assets/main.css', 'assets/shared.css', 'assets/shared.js']);
+  });
+
+  it('fails a missing static dependency rather than producing a partial offline shell', () => {
+    assert.throws(() => selectShellAssets('<script src="/assets/app.js"></script>', {
+      'assets/app.js': { type: 'chunk', imports: ['assets/missing.js'] },
+    }), /Missing application shell asset/);
+  });
+
+  it('starts worker installation after the initial page load and an idle opportunity', async () => {
+    const originals = ['window', 'document', 'navigator'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
+    let loaded: (() => void) | undefined;
+    let idle: (() => void) | undefined;
+    let registrations = 0;
+    try {
+      Object.defineProperty(globalThis, 'window', { configurable: true, value: {
+        addEventListener: (name: string, callback: () => void) => { if (name === 'load') loaded = callback; },
+        requestIdleCallback: (callback: () => void) => { idle = callback; },
+      } });
+      Object.defineProperty(globalThis, 'document', { configurable: true, value: { readyState: 'loading' } });
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
+        serviceWorker: { register: async () => { registrations += 1; } },
+      } });
+      registerAppWorker();
+      assert.equal(registrations, 0);
+      assert.equal(idle, undefined);
+      assert.ok(loaded);
+      loaded();
+      assert.equal(registrations, 0);
+      assert.ok(idle);
+      idle();
+      await Promise.resolve();
+      assert.equal(registrations, 1);
+    } finally {
+      for (const [name, descriptor] of originals) {
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+        else Reflect.deleteProperty(globalThis, name);
+      }
+    }
+  });
 });
 
 describe('Telegram SDK launch detection', () => {

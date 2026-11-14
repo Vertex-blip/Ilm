@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useLanguage } from '../../context/useLanguage';
 import { Header } from '../../components/common/Header';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { statsApi } from '../../api/stats';
-import { learningApi } from '../../api/learning';
 import { studentApi } from '../../api/students';
+import { getCachedData } from '../../api/readCache';
+import { startHomeSectionRequest } from './homeSections';
+import type { HomeSectionState } from './homeSections';
 import type { OwnSummary, LessonView, StudentView, StudentTaskView } from '../../types/api';
 import { IconBook, IconChart, IconArrowRight, IconCalendar } from '../../components/common/Icons';
 import { groupLabel } from '../../utils/groupLabels';
@@ -16,61 +18,36 @@ interface StudentHomeScreenProps {
   onNavigateTab: (tab: 'lessons' | 'quran' | 'profile') => void;
 }
 
+function useHomeSection<T>(load: () => Promise<T>, fallbackMessage: string) {
+  const [state, setState] = useState<HomeSectionState<T>>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => startHomeSectionRequest(load, setState, fallbackMessage), [load, fallbackMessage, attempt]);
+  const retry = useCallback(() => setAttempt((value) => value + 1), []);
+  return { state, retry };
+}
+
+const loadRecentLessons = () => getCachedData<LessonView[]>('/api/students/me/lessons?limit=6');
+const loadRecentTasks = () => getCachedData<StudentTaskView[]>('/api/students/me/tasks?limit=3');
+
 export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigateTab }) => {
   const { t } = useLanguage();
-
-  const [studentProfile, setStudentProfile] = useState<StudentView | null>(null);
-  const [stats, setStats] = useState<OwnSummary | null>(null);
-  const [recentLessons, setRecentLessons] = useState<LessonView[]>([]);
-  const [tasks, setTasks] = useState<StudentTaskView[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let mounted = true;
-    const loadStudentData = async () => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const [profile, ownStats, lessons, ownTasks] = await Promise.all([
-          studentApi.getOwnProfile(),
-          statsApi.getOwnSummary(),
-          learningApi.getOwnLessons(),
-          learningApi.getOwnTasks(),
-        ]);
-        if (mounted) {
-          setStudentProfile(profile);
-          setStats(ownStats);
-          setRecentLessons(lessons);
-          setTasks(ownTasks);
-        }
-      } catch (err: unknown) {
-        if (mounted) {
-          const msg = err instanceof Error ? err.message : t.dataLoadError;
-          setError(msg);
-        }
-      } finally {
-        if (mounted) setIsLoading(false);
-      }
-    };
-    void Promise.resolve().then(loadStudentData);
-    return () => {
-      mounted = false;
-    };
-  }, [t.dataLoadError]);
-
-  const weekCompleted = stats?.week?.COMPLETED || 0;
-  const monthCompleted = stats?.month?.COMPLETED || 0;
-  const progressCount = stats?.progressEntries || 0;
+  const profileSection = useHomeSection<StudentView>(studentApi.getOwnProfile, t.dataLoadError);
+  const statsSection = useHomeSection<OwnSummary>(statsApi.getOwnSummary, t.statsLoadError);
+  const lessonsSection = useHomeSection(loadRecentLessons, t.dataLoadError);
+  const tasksSection = useHomeSection(loadRecentTasks, t.dataLoadError);
+  const studentProfile = profileSection.state.status === 'loaded' ? profileSection.state.data : null;
+  const stats = statsSection.state.status === 'loaded' ? statsSection.state.data : null;
+  const tasks = tasksSection.state.status === 'loaded' ? tasksSection.state.data : null;
+  const recentLessons = lessonsSection.state.status === 'loaded' ? lessonsSection.state.data : null;
 
   return (
     <div style={{ paddingBottom: '32px' }}>
       <Header showGreeting={true} />
 
       <div className="screen-body">
-        {error && <ErrorBanner message={error} />}
-
         {/* Group Badge */}
+        {profileSection.state.status === 'loading' && <div role="status" aria-label={t.yourGroup}><LoadingSpinner message={t.loading} /></div>}
+        {profileSection.state.status === 'error' && <ErrorBanner title={t.yourGroup} message={profileSection.state.message} onRetry={profileSection.retry} />}
         {studentProfile && (
           <div
             style={{
@@ -102,10 +79,12 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
           </div>
         )}
 
-        {tasks.length > 0 && (
+        {(tasks === null || tasks.length > 0) && (
           <div style={{ marginBottom: '18px' }}>
             <h3 style={{ fontSize: '16px', margin: '0 0 10px' }}>{t.teacherTasks}</h3>
-            {tasks.slice(0, 3).map((task) => (
+            {tasksSection.state.status === 'loading' && <div role="status"><LoadingSpinner message={t.loading} /></div>}
+            {tasksSection.state.status === 'error' && <ErrorBanner message={tasksSection.state.message} onRetry={tasksSection.retry} />}
+            {tasks?.slice(0, 3).map((task) => (
               <div key={task.id} className="card" style={{ padding: '12px 14px', marginBottom: '8px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
                   <strong style={{ fontSize: '13px' }}>{task.type === 'NEW_MEMORIZATION' ? t.newMemorization : t.revision}</strong>
@@ -119,9 +98,9 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
         )}
 
         {/* 3 Metric Cards for Student */}
-        {isLoading ? (
-          <LoadingSpinner message={t.studentDataLoadingMsg} />
-        ) : (
+        {statsSection.state.status === 'loading' && <div role="status"><LoadingSpinner message={t.statsLoadingMsg} /></div>}
+        {statsSection.state.status === 'error' && <ErrorBanner title={t.stats} message={statsSection.state.message} onRetry={statsSection.retry} />}
+        {stats && (
           <div
             style={{
               display: 'grid',
@@ -138,7 +117,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
                   color: 'var(--color-status-completed)',
                 }}
               >
-                {weekCompleted}
+                {stats.week.COMPLETED ?? 0}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
                 {t.thisWeek}
@@ -153,7 +132,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
                   color: 'var(--color-primary)',
                 }}
               >
-                {monthCompleted}
+                {stats.month.COMPLETED ?? 0}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
                 {t.thisMonth}
@@ -168,7 +147,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
                   color: 'var(--color-gold-dark)',
                 }}
               >
-                {progressCount}
+                {stats.progressEntries}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
                 {t.quranEntries}
@@ -225,12 +204,11 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
             <h3 style={{ fontSize: '16px', fontWeight: 600, margin: 0 }}>
               {t.recentLessons}
             </h3>
-            <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-              {recentLessons.length} {t.lessonCount}
-            </span>
           </div>
 
-          {recentLessons.length === 0 ? (
+          {lessonsSection.state.status === 'loading' && <div role="status"><LoadingSpinner message={t.loading} /></div>}
+          {lessonsSection.state.status === 'error' && <ErrorBanner message={lessonsSection.state.message} onRetry={lessonsSection.retry} />}
+          {recentLessons && (recentLessons.length === 0 ? (
             <div
               style={{
                 padding: '28px 16px',
@@ -268,7 +246,7 @@ export const StudentHomeScreen: React.FC<StudentHomeScreenProps> = ({ onNavigate
                 </div>
               ))}
             </div>
-          )}
+          ))}
         </div>
       </div>
     </div>
