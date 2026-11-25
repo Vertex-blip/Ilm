@@ -1,5 +1,8 @@
 # Medrese
 
+Ilm runs at [ilm-medrese.duckdns.org](https://ilm-medrese.duckdns.org/) on DigitalOcean.
+Use the [DigitalOcean release workflow](deploy/digitalocean/README.md) to publish a release.
+
 ## ILM AI backend
 
 Teacher-only natural-language requests are accepted at `POST /api/ai/chat`. The backend sends only
@@ -173,6 +176,7 @@ Authentication uses server-side sessions. The session cookie is HttpOnly and Sam
 | POST | `/api/students/{id}/notes` | Admin or authorized teacher |
 | GET | `/api/stats` | Admin or authorized teacher; counts cover visible students only |
 | POST | `/api/admin/teachers` | Admin |
+| DELETE | `/api/admin/teachers/{id}` | Admin. Permanently removes the teacher account and private account data while keeping student learning records. |
 | GET | `/api/admin/users`, `/api/admin/users/{id}`, `/api/admin/teachers/{id}/groups` | Admin |
 | PUT | `/api/admin/teachers/{id}/groups` | Admin |
 | PATCH | `/api/admin/users/{id}/status`, `/api/admin/users/{id}/role` | Admin |
