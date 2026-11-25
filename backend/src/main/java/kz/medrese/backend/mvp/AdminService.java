@@ -5,6 +5,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,10 +21,11 @@ class AdminService {
     private final StudentService students;
     private final PasswordEncoder passwords;
     private final AuditService audit;
+    private final JdbcTemplate jdbc;
 
     AdminService(AuthService auth, UserRepository users, ProfileRepository profiles, GroupRepository groups,
                  TeacherGroupRepository teacherGroups, StudentService students,
-                 PasswordEncoder passwords, AuditService audit) {
+                 PasswordEncoder passwords, AuditService audit, JdbcTemplate jdbc) {
         this.auth = auth;
         this.users = users;
         this.profiles = profiles;
@@ -32,6 +34,7 @@ class AdminService {
         this.students = students;
         this.passwords = passwords;
         this.audit = audit;
+        this.jdbc = jdbc;
     }
 
     @Transactional(readOnly = true)
@@ -160,6 +163,22 @@ class AdminService {
         String username = AuthService.normalizeLogin(value);
         if (!username.matches("[a-z0-9][a-z0-9._-]{2,63}")) throw ApiFailure.invalid("Invalid username");
         return username;
+    }
+
+    @Transactional
+    void deleteTeacher(Long teacherId) {
+        User actor = admin();
+        User teacher = users.lockById(teacherId).orElseThrow(ApiFailure::missing);
+        if (teacher.role != Role.TEACHER) throw ApiFailure.invalid("User is not a teacher");
+
+        jdbc.update("DELETE FROM medrese.spring_session WHERE principal_name = ?", teacher.email);
+        jdbc.update("DELETE FROM medrese.ai_pending_actions WHERE owner_id = ?", teacherId);
+        jdbc.update("DELETE FROM medrese.ai_conversations WHERE owner_id = ?", teacherId);
+        jdbc.update("DELETE FROM medrese.teacher_groups WHERE teacher_id = ?", teacherId);
+        // Foreign keys remove credentials and avatars, and detach the deleted author from school records.
+        users.delete(teacher);
+        users.flush();
+        audit.record(actor.id, "TEACHER_DELETED", "USER", teacherId);
     }
 
     private static void validateCodes(Set<String> codes) {

@@ -77,7 +77,7 @@ class DailyLesson extends TimedEntity {
     @Column(name = "lesson_date", nullable = false) LocalDate date;
     @Enumerated(EnumType.STRING) @Column(nullable = false) LessonStatus status;
     @Column(name = "teacher_note") String teacherNote;
-    @Column(name = "recorded_by", nullable = false) Long recordedBy;
+    @Column(name = "recorded_by") Long recordedBy;
 }
 
 @Entity @Table(name = "quran_progress", schema = "medrese")
@@ -97,7 +97,7 @@ class QuranProgress extends TimedEntity {
     @Enumerated(EnumType.STRING) @Column(name = "progress_type", nullable = false) ProgressType type;
     @Enumerated(EnumType.STRING) @Column(nullable = false) ProgressQuality quality;
     String note;
-    @Column(name = "recorded_by", nullable = false) Long recordedBy;
+    @Column(name = "recorded_by") Long recordedBy;
 }
 
 @Entity @Table(name = "student_tasks", schema = "medrese")
@@ -110,14 +110,14 @@ class StudentTask extends TimedEntity {
     @Column(name = "due_date", nullable = false) LocalDate dueDate;
     String note;
     @Column(nullable = false) boolean completed;
-    @Column(name = "assigned_by", nullable = false) Long assignedBy;
+    @Column(name = "assigned_by") Long assignedBy;
 }
 
 @Entity @Table(name = "teacher_notes", schema = "medrese")
 class TeacherNote {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
     @Column(name = "student_id", nullable = false) Long studentId;
-    @Column(name = "author_id", nullable = false) Long authorId;
+    @Column(name = "author_id") Long authorId;
     @Column(name = "note_text", nullable = false) String text;
     @Column(name = "created_at", nullable = false) Instant createdAt;
     @PrePersist void created() { createdAt = Instant.now(); }
@@ -145,7 +145,7 @@ class StudyPlan extends TimedEntity {
     @Column(name = "deadline", nullable = false) LocalDate deadline;
     @Column(name = "rest_days", nullable = false) String restDays;
     @Enumerated(EnumType.STRING) @Column(nullable = false) StudyPlanStatus status;
-    @Column(name = "created_by", nullable = false) Long createdBy;
+    @Column(name = "created_by") Long createdBy;
 }
 
 @Entity @Table(name = "study_plan_items", schema = "medrese")
@@ -162,7 +162,7 @@ class StudyPlanItem {
 @Entity @Table(name = "ai_action_audit", schema = "medrese")
 class AiActionAudit {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long id;
-    @Column(name = "actor_id", nullable = false) Long actorId;
+    @Column(name = "actor_id") Long actorId;
     @Column(name = "request_id", nullable = false, length = 64) String requestId;
     @Column(name = "tool_name", nullable = false, length = 80) String toolName;
     @Column(name = "target_type", length = 30) String targetType;

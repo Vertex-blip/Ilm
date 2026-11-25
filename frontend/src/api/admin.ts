@@ -17,6 +17,14 @@ export const adminApi = {
     request<TeacherCredential>(`/api/admin/teachers/${id}/temporary-password`, { method: 'POST' }),
   edit: (id: number, data: { username: string; fullName: string; groupCodes: GroupCode[] }) =>
     request<UserView>(`/api/admin/teachers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteTeacher: async (id: number): Promise<void> => {
+    try {
+      await request<void>(`/api/admin/teachers/${id}`, { method: 'DELETE' });
+    } finally {
+      // A lost response can follow a committed deletion; never retain old staff-scoped display data.
+      invalidateStudents();
+    }
+  },
   status: async (id: number, status: 'ACTIVE' | 'BLOCKED'): Promise<UserView> => {
     try {
       return await request<UserView>(`/api/admin/users/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });

@@ -33,8 +33,19 @@ class SecurityConfig {
     @Bean UserDetailsService userDetailsService(UserRepository users) {
         return email -> {
             User user = users.findByEmail(email).orElseThrow(() -> new UsernameNotFoundException("Invalid credentials"));
-            return userDetails(user);
+            return new LoginPrincipal(user, userDetails(user));
         };
+    }
+
+    // Used only while authenticating. JDBC sessions still serialize Spring's standard principal.
+    static final class LoginPrincipal extends org.springframework.security.core.userdetails.User {
+        final Long accountId;
+
+        LoginPrincipal(User account, UserDetails details) {
+            super(details.getUsername(), details.getPassword(), details.isEnabled(),
+                    true, true, true, details.getAuthorities());
+            accountId = account.id;
+        }
     }
 
     static UserDetails userDetails(User user) {
@@ -95,6 +106,7 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/admin/teachers").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/admin/teachers/*/temporary-password").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/admin/teachers/*").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/admin/teachers/*").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/admin/users", "/api/admin/users/*",
                         "/api/admin/teachers/*/groups", "/api/admin/teachers/*/recovery-contact").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/admin/teachers/*/groups",

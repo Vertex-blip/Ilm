@@ -1,0 +1,80 @@
+services:
+  backend:
+    image: ${ILM_BACKEND_IMAGE:?Set an immutable backend image ID or registry digest}
+    restart: unless-stopped
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    labels: {org.ilm.managed: digitalocean-v1}
+    env_file:
+      - path: ${ILM_RUNTIME_ENV:?Set the absolute private runtime env file path}
+        format: raw
+    environment:
+      PORT: "8080"
+      SPRING_PROFILES_ACTIVE: digitalocean
+      SPRING_FLYWAY_ENABLED: "false"
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_SESSION_JDBC_INITIALIZE_SCHEMA: never
+      SESSION_COOKIE_SECURE: "true"
+      PUBLIC_BASE_URL: ${ILM_PUBLIC_URL:?Set the final HTTPS origin}
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=60 -XX:InitialRAMPercentage=20 -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/tmp"
+    command:
+      - --spring.flyway.enabled=false
+      - --spring.jpa.hibernate.ddl-auto=validate
+      - --spring.session.jdbc.initialize-schema=never
+    expose: ["8080"]
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid
+    mem_limit: 640m
+    pids_limit: 192
+    stop_grace_period: 35s
+    healthcheck:
+      test: [CMD, java, -Xmx32m, -cp, /app/healthcheck, Healthcheck]
+      interval: 30s
+      timeout: 7s
+      start_period: 100s
+      retries: 3
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+    networks: [app]
+  frontend:
+    image: ${ILM_FRONTEND_IMAGE:?Set an immutable frontend image ID or registry digest}
+    restart: unless-stopped
+    init: true
+    user: "101:101"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    labels: {org.ilm.managed: digitalocean-v1}
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ILM_LOCAL_PORT:?Use the slot port}:8080"
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid
+    volumes:
+      # Append-only hashed assets survive slot switches and stopped old containers.
+      - type: bind
+        source: /var/lib/ilm-deploy/public
+        target: /srv/ilm-public
+        read_only: true
+        bind:
+          create_host_path: false
+    mem_limit: 64m
+    pids_limit: 32
+    stop_grace_period: 15s
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/healthz]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+    networks: [app]
+networks:
+  app: {}

@@ -42,6 +42,12 @@ class AdminController {
         return admin.editTeacher(id, input);
     }
 
+    @DeleteMapping("/teachers/{id}")
+    ResponseEntity<Void> deleteTeacher(@PathVariable Long id) {
+        admin.deleteTeacher(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @PutMapping("/teachers/{id}/groups")
     Map<String, Set<String>> groups(@PathVariable Long id, @Valid @RequestBody ApiDtos.TeacherGroups input) {
         return Map.of("groupCodes", admin.assignTeacherGroups(id, input));

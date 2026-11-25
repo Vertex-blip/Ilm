@@ -11,8 +11,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.Lock;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.domain.Pageable;
 
 interface UserRepository extends JpaRepository<User, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> lockById(@Param("id") Long id);
     List<User> findAllByOrderByIdAsc();
     Optional<User> findByEmail(String email);
     Optional<User> findByRecoveryEmail(String recoveryEmail);
@@ -60,6 +64,34 @@ interface ProfileRepository extends JpaRepository<StudentProfile, Long> {
             """)
     List<StudentListRow> visibleStudents(@Param("actorId") Long actorId, @Param("allGroups") boolean allGroups,
                                          @Param("role") Role role, @Param("pending") AccountStatus pending);
+
+    @Query("""
+            select u.id as id, u.email as email, u.fullName as fullName, u.status as status,
+                   p.id as profileId, g.code as groupCode, p.memorizedJuz as memorizedJuz,
+                   p.reinforcedJuz as reinforcedJuz, p.needsRevisionJuz as needsRevisionJuz,
+                   p.targetYears as targetYears, (p.photoData is not null) as hasPhoto,
+                   p.createdAt as createdAt, p.updatedAt as updatedAt
+            from User u join StudentProfile p on p.userId = u.id
+                        left join StudentGroup g on g.id = p.groupId
+            where u.id = :userId
+            """)
+    Optional<StudentListRow> findStudentViewByUserId(@Param("userId") Long userId);
+
+    @Query("""
+            select g.code as groupCode, count(u.id) as studentCount
+            from User u join StudentProfile p on p.userId = u.id
+                        left join StudentGroup g on g.id = p.groupId
+            where u.role = :role and u.status = :status and (:allGroups = true
+                or p.groupId in (select t.groupId from TeacherGroup t where t.teacherId = :actorId))
+            group by g.code
+            """)
+    List<StudentGroupCount> countVisibleStudentsByGroup(@Param("actorId") Long actorId,
+            @Param("allGroups") boolean allGroups, @Param("role") Role role, @Param("status") AccountStatus status);
+}
+
+interface StudentGroupCount {
+    String getGroupCode();
+    long getStudentCount();
 }
 
 interface StudentListRow {
@@ -88,6 +120,7 @@ interface TeacherGroupRepository extends JpaRepository<TeacherGroup, Long> {
 interface LessonRepository extends JpaRepository<DailyLesson, Long> {
     Optional<DailyLesson> findByStudentIdAndDate(Long studentId, LocalDate date);
     List<DailyLesson> findByStudentIdOrderByDateDesc(Long studentId);
+    List<DailyLesson> findByStudentIdOrderByDateDescIdDesc(Long studentId, Pageable pageable);
     List<DailyLesson> findByDate(LocalDate date);
     List<DailyLesson> findByDateBetween(LocalDate start, LocalDate end);
     List<DailyLesson> findByStudentIdAndDateBetween(Long studentId, LocalDate start, LocalDate end);
@@ -98,7 +131,25 @@ interface LessonRepository extends JpaRepository<DailyLesson, Long> {
                     (select t.groupId from TeacherGroup t where t.teacherId = :teacherId))
             """)
     List<DailyLesson> findVisibleByDate(@Param("teacherId") Long teacherId, @Param("date") LocalDate date);
+    @Query("""
+            select l.date as date, l.status as status, count(l.id) as lessonCount
+            from DailyLesson l join StudentProfile p on p.userId = l.studentId
+                               join User u on u.id = l.studentId
+            where l.date between :start and :end and u.role = :role and u.status = :status
+                and (:allGroups = true or p.groupId in
+                    (select t.groupId from TeacherGroup t where t.teacherId = :actorId))
+            group by l.date, l.status
+            """)
+    List<LessonStatusCount> countVisibleLessonsByDateAndStatus(@Param("actorId") Long actorId,
+            @Param("allGroups") boolean allGroups, @Param("role") Role role, @Param("status") AccountStatus status,
+            @Param("start") LocalDate start, @Param("end") LocalDate end);
     void deleteByStudentId(Long studentId);
+}
+
+interface LessonStatusCount {
+    LocalDate getDate();
+    LessonStatus getStatus();
+    long getLessonCount();
 }
 
 interface ProgressRepository extends JpaRepository<QuranProgress, Long> {
@@ -132,6 +183,7 @@ interface NoteRepository extends JpaRepository<TeacherNote, Long> {
 
 interface TaskRepository extends JpaRepository<StudentTask, Long> {
     List<StudentTask> findByStudentIdOrderByDueDateDescIdDesc(Long studentId);
+    List<StudentTask> findByStudentIdOrderByDueDateDescIdDesc(Long studentId, Pageable pageable);
     List<StudentTask> findByStudentIdAndCompletedFalseAndDueDateBeforeOrderByDueDateAsc(Long studentId, LocalDate date);
     void deleteByStudentId(Long studentId);
 }

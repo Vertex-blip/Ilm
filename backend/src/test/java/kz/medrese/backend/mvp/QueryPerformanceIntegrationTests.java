@@ -35,6 +35,8 @@ class QueryPerformanceIntegrationTests {
     @Autowired GroupRepository groups;
     @Autowired TeacherGroupRepository assignments;
     @Autowired ProgressRepository progress;
+    @Autowired LessonRepository lessons;
+    @Autowired TaskRepository tasks;
     @Autowired TeacherAvatarRepository avatars;
 
     User teacher;
@@ -45,6 +47,8 @@ class QueryPerformanceIntegrationTests {
     @BeforeEach void setup() {
         SqlCapture.stop();
         avatars.deleteAll();
+        tasks.deleteAll();
+        lessons.deleteAll();
         progress.deleteAll();
         assignments.deleteAll();
         profiles.deleteAll();
@@ -77,6 +81,97 @@ class QueryPerformanceIntegrationTests {
                 .andExpect(jsonPath("$[1].hasPhoto").value(false));
         assertThat(SqlCapture.queries()).hasSize(3).allSatisfy(sql ->
                 assertThat(sql).doesNotContain(".photo_content_type", ".photo_data,"));
+    }
+
+    @Test void ownProfileReadsPhotoPresenceWithoutDownloadingTheImageFromTheDatabase() throws Exception {
+        SqlCapture.start();
+        mvc.perform(get("/api/students/me").with(user(student.email).roles("STUDENT")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(student.id))
+                .andExpect(jsonPath("$.groupCode").value("GROUP_1"))
+                .andExpect(jsonPath("$.hasPhoto").value(true));
+        assertThat(SqlCapture.queries()).hasSize(3).allSatisfy(sql ->
+                assertThat(sql).doesNotContain(".photo_content_type", ".photo_data,"));
+    }
+
+    @Test void homeHistoryLimitsAreAppliedByTheDatabaseAndFullHistoryRemainsAvailable() throws Exception {
+        LocalDate today = LocalDate.now(LearningService.SCHOOL_ZONE);
+        for (int day = 0; day < 9; day++) createLesson(student, today.minusDays(day), LessonStatus.COMPLETED);
+        createLesson(other, today, LessonStatus.ABSENT);
+        for (int index = 0; index < 5; index++) createTask(student, today.plusDays(index));
+        createTask(other, today.plusDays(10));
+
+        SqlCapture.start();
+        mvc.perform(get("/api/students/me/lessons").param("limit", "6")
+                        .with(user(student.email).roles("STUDENT")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$[0].date").value(today.toString()))
+                .andExpect(jsonPath("$[5].date").value(today.minusDays(5).toString()));
+        assertThat(SqlCapture.queries()).anySatisfy(sql -> assertThat(sql)
+                .contains("daily_lessons").contains("fetch first ? rows only"));
+
+        SqlCapture.start();
+        mvc.perform(get("/api/students/me/tasks").param("limit", "3")
+                        .with(user(student.email).roles("STUDENT")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].dueDate").value(today.plusDays(4).toString()))
+                .andExpect(jsonPath("$[2].dueDate").value(today.plusDays(2).toString()));
+        assertThat(SqlCapture.queries()).anySatisfy(sql -> assertThat(sql)
+                .contains("student_tasks").contains("fetch first ? rows only"));
+
+        mvc.perform(get("/api/students/me/lessons").with(user(student.email).roles("STUDENT")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(9));
+        mvc.perform(get("/api/students/me/tasks").with(user(student.email).roles("STUDENT")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5));
+    }
+
+    @Test void homeHistoryLimitsRejectInvalidInputAndKeepStudentAuthorization() throws Exception {
+        for (String path : List.of("/api/students/me/lessons", "/api/students/me/tasks")) {
+            for (String limit : List.of("0", "-1", "101", "2147483648", "all")) {
+                mvc.perform(get(path).param("limit", limit).with(user(student.email).roles("STUDENT")))
+                        .andExpect(status().isBadRequest());
+            }
+            mvc.perform(get(path).param("limit", "3")).andExpect(status().isUnauthorized());
+            mvc.perform(get(path).param("limit", "3").with(user(teacher.email).roles("TEACHER")))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get(path).param("limit", "3").with(user(pending.email).roles("STUDENT")))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test void staffStatisticsAggregateAuthorizedActiveStudentsWithoutFetchingTheirProfilesOrLessonNotes() throws Exception {
+        LocalDate today = LocalDate.now(LearningService.SCHOOL_ZONE);
+        User peer = create("performance-peer", Role.STUDENT, AccountStatus.ACTIVE, group("GROUP_1"));
+        User blocked = create("performance-blocked", Role.STUDENT, AccountStatus.BLOCKED, group("GROUP_1"));
+        createLesson(student, today, LessonStatus.COMPLETED);
+        createLesson(peer, today, LessonStatus.COMPLETED);
+        createLesson(other, today, LessonStatus.ABSENT);
+        createLesson(blocked, today, LessonStatus.PARTIAL);
+        createLesson(student, today.minusDays(1), LessonStatus.NOT_COMPLETED);
+
+        SqlCapture.start();
+        mvc.perform(get("/api/stats").with(user(teacher.email).roles("TEACHER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalStudents").value(2))
+                .andExpect(jsonPath("$.studentsPerGroup.GROUP_1").value(2))
+                .andExpect(jsonPath("$.studentsPerGroup.GROUP_2").value(0))
+                .andExpect(jsonPath("$.today.COMPLETED").value(2))
+                .andExpect(jsonPath("$.today.PARTIAL").value(0))
+                .andExpect(jsonPath("$.today.ABSENT").value(0))
+                .andExpect(jsonPath("$.monthMetrics.daily").isArray())
+                .andExpect(jsonPath("$.weekMetrics.daily[-1].completed").value(2));
+        assertThat(SqlCapture.queries()).hasSize(4).allSatisfy(sql -> assertThat(sql)
+                .doesNotContain("photo_data", "teacher_note", ".memorized_juz"));
+        assertThat(SqlCapture.queries()).filteredOn(sql -> sql.contains(" group by ")).hasSize(2);
+
+        User admin = create("performance-stats-admin", Role.ADMIN, AccountStatus.ACTIVE, null);
+        mvc.perform(get("/api/stats").with(user(admin.email).roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalStudents").value(3))
+                .andExpect(jsonPath("$.studentsPerGroup.GROUP_2").value(1))
+                .andExpect(jsonPath("$.today.ABSENT").value(1));
+
+        assignments.deleteAll();
+        mvc.perform(get("/api/stats").with(user(teacher.email).roles("TEACHER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalStudents").value(0))
+                .andExpect(jsonPath("$.today.COMPLETED").value(0));
     }
 
     @Test void journalFiltersByTeacherGroupWithoutReadingPhotos() throws Exception {
@@ -211,6 +306,27 @@ class QueryPerformanceIntegrationTests {
         entry.quality = ProgressQuality.GOOD;
         entry.recordedBy = teacher.id;
         progress.save(entry);
+    }
+
+    private void createLesson(User account, LocalDate date, LessonStatus status) {
+        DailyLesson lesson = new DailyLesson();
+        lesson.studentId = account.id;
+        lesson.date = date;
+        lesson.status = status;
+        lesson.teacherNote = "Private teacher note";
+        lesson.recordedBy = teacher.id;
+        lessons.save(lesson);
+    }
+
+    private void createTask(User account, LocalDate date) {
+        StudentTask task = new StudentTask();
+        task.studentId = account.id;
+        task.type = ProgressType.REVISION;
+        task.pageFrom = 1;
+        task.pageTo = 2;
+        task.dueDate = date;
+        task.assignedBy = teacher.id;
+        tasks.save(task);
     }
 
     public static class SqlCapture implements StatementInspector {

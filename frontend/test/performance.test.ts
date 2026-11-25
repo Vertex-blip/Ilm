@@ -122,6 +122,14 @@ describe('Fast display reads preserve session and mutation safety', () => {
       name: 'an administrator status write with a lost response', fails: true,
       execute: () => adminApi.status(41, 'BLOCKED'),
     },
+    {
+      name: 'an administrator permanently deleting a teacher', fails: false,
+      execute: () => adminApi.deleteTeacher(41),
+    },
+    {
+      name: 'a teacher deletion with a lost response', fails: true,
+      execute: () => adminApi.deleteTeacher(41),
+    },
   ];
   for (const mutation of mutations) {
     it(`${mutation.name} invalidates student lists and learning display data`, async () => {
@@ -153,6 +161,40 @@ describe('Fast display reads preserve session and mutation safety', () => {
       assert.ok([...reads.values()].every((count) => count === 2));
     });
   }
+
+  it('teacher deletion sends one CSRF-protected DELETE and accepts an empty 204 response', async () => {
+    sessionManager.onLogin({ ...teacher, role: 'ADMIN' });
+    const calls: Array<{ endpoint: string; method: string }> = [];
+    globalThis.fetch = (async (url: string | URL | Request, options?: RequestInit) => {
+      const endpoint = String(url);
+      calls.push({ endpoint, method: options?.method ?? 'GET' });
+      if (endpoint === '/api/auth/csrf') return json({ token: 'delete-test-token' });
+      assert.equal(endpoint, '/api/admin/teachers/41');
+      assert.equal(options?.method, 'DELETE');
+      assert.equal(options?.credentials, 'include');
+      assert.equal(new Headers(options?.headers).get('X-CSRF-TOKEN'), 'delete-test-token');
+      assert.equal(options?.body, undefined);
+      return new Response(null, { status: 204 });
+    }) as typeof fetch;
+    assert.equal(await adminApi.deleteTeacher(41), undefined);
+    assert.deepEqual(calls, [
+      { endpoint: '/api/auth/csrf', method: 'GET' },
+      { endpoint: '/api/admin/teachers/41', method: 'DELETE' },
+    ]);
+  });
+
+  it('teacher deletion surfaces a permission failure without replaying it or substituting a status change', async () => {
+    let writes = 0;
+    globalThis.fetch = (async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url) === '/api/auth/csrf') return json({ token: 'test-token' });
+      assert.equal(String(url), '/api/admin/teachers/41');
+      assert.equal(options?.method, 'DELETE');
+      writes += 1;
+      return json({ message: 'Access denied', code: 'ACCESS_DENIED' }, 403);
+    }) as typeof fetch;
+    await assert.rejects(adminApi.deleteTeacher(41), (error: unknown) => error instanceof ApiError && error.status === 403);
+    assert.equal(writes, 1);
+  });
 
   it('a late response from an invalidated read cannot repopulate the cache', async () => {
     let resolveOld!: (response: Response) => void;

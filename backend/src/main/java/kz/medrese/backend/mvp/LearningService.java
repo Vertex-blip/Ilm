@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -40,9 +41,12 @@ class LearningService {
     }
 
     @Transactional(readOnly = true)
-    List<ApiDtos.LessonView> ownLessons() {
+    List<ApiDtos.LessonView> ownLessons(Integer limit) {
         User student = ownStudent();
-        return lessons.findByStudentIdOrderByDateDesc(student.id).stream().map(LearningService::lessonView).toList();
+        validateLimit(limit);
+        List<DailyLesson> found = limit == null ? lessons.findByStudentIdOrderByDateDesc(student.id)
+                : lessons.findByStudentIdOrderByDateDescIdDesc(student.id, PageRequest.of(0, limit));
+        return found.stream().map(LearningService::lessonView).toList();
     }
 
     @Transactional(readOnly = true)
@@ -198,10 +202,12 @@ class LearningService {
     }
 
     @Transactional(readOnly = true)
-    List<ApiDtos.TaskView> ownTasks() {
+    List<ApiDtos.TaskView> ownTasks(Integer limit) {
         User student = ownStudent();
-        return tasks.findByStudentIdOrderByDueDateDescIdDesc(student.id).stream()
-                .map(LearningService::taskView).toList();
+        validateLimit(limit);
+        List<StudentTask> found = limit == null ? tasks.findByStudentIdOrderByDueDateDescIdDesc(student.id)
+                : tasks.findByStudentIdOrderByDueDateDescIdDesc(student.id, PageRequest.of(0, limit));
+        return found.stream().map(LearningService::taskView).toList();
     }
 
     @Transactional(readOnly = true)
@@ -234,6 +240,12 @@ class LearningService {
         User user = auth.current();
         if (user.role != Role.STUDENT || user.status != AccountStatus.ACTIVE) throw ApiFailure.forbidden();
         return user;
+    }
+
+    private static void validateLimit(Integer limit) {
+        if (limit != null && (limit < 1 || limit > 100)) {
+            throw ApiFailure.invalid("Limit must be between 1 and 100");
+        }
     }
 
     private void requireActiveStudent(Long studentId) {

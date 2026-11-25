@@ -18,7 +18,9 @@ class LearningController {
     @GetMapping("/me/study-plans") List<StudyPlanReadService.Plan> ownStudyPlans() { return studyPlans.own(); }
     @GetMapping("/{id}/study-plans") List<StudyPlanReadService.Plan> studyPlans(@PathVariable Long id) { return studyPlans.staff(id); }
 
-    @GetMapping("/me/lessons") List<ApiDtos.LessonView> ownLessons() { return learning.ownLessons(); }
+    @GetMapping("/me/lessons") List<ApiDtos.LessonView> ownLessons(@RequestParam(required = false) Integer limit) {
+        return learning.ownLessons(limit);
+    }
     @GetMapping("/{id}/lessons") List<ApiDtos.LessonView> lessons(@PathVariable Long id) {
         return learning.studentLessons(id);
     }
@@ -68,7 +70,9 @@ class LearningController {
         return ResponseEntity.status(HttpStatus.CREATED).body(learning.createNote(id, input));
     }
 
-    @GetMapping("/me/tasks") List<ApiDtos.TaskView> ownTasks() { return learning.ownTasks(); }
+    @GetMapping("/me/tasks") List<ApiDtos.TaskView> ownTasks(@RequestParam(required = false) Integer limit) {
+        return learning.ownTasks(limit);
+    }
     @GetMapping("/{id}/tasks") List<ApiDtos.TaskView> tasks(@PathVariable Long id) {
         return learning.studentTasks(id);
     }

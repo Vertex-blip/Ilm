@@ -1,0 +1,31 @@
+# Reviewed template for the dedicated NEW ILM Droplet only. ASEMAI IS OUT OF SCOPE.
+# Replace ilm.example.com/certificate paths. Never overwrite /etc/nginx/nginx.conf.
+# Obtain/renew TLS through the host's existing certificate workflow.
+server {
+    listen 80;
+    server_name ilm.example.com;
+    # Preserve any existing ACME challenge location required by the certificate workflow.
+    location / { return 301 https://$host$request_uri; }
+}
+server {
+    listen 443 ssl;
+    server_name ilm.example.com;
+    ssl_certificate /etc/letsencrypt/live/ilm.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/ilm.example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 2m;
+    # Do not log recovery tokens/query strings in the default request log.
+    access_log off;
+    location / {
+        include /etc/nginx/ilm-medrese/active-proxy.conf;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        # Overwrite untrusted incoming forwarded headers at the public edge.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_cache off;
+        proxy_read_timeout 130s;
+    }
+}
