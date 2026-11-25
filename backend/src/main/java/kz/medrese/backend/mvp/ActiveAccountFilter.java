@@ -14,6 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 class ActiveAccountFilter extends OncePerRequestFilter {
     static final String CURRENT_USER_VIEW_ATTRIBUTE = ActiveAccountFilter.class.getName() + ".currentUserView";
+    static final String SESSION_ACCOUNT_ID = ActiveAccountFilter.class.getName() + ".accountId";
     private final UserRepository users;
     ActiveAccountFilter(UserRepository users) {
         this.users = users;
@@ -24,10 +25,13 @@ class ActiveAccountFilter extends OncePerRequestFilter {
         Authentication current = SecurityContextHolder.getContext().getAuthentication();
         if (current != null && current.isAuthenticated() && current.getPrincipal() instanceof UserDetails principal) {
             User user = users.findByEmail(principal.getUsername()).orElse(null);
-            if (user == null || user.status == AccountStatus.BLOCKED) {
-                if (request.getSession(false) != null) request.getSession(false).invalidate();
+            var session = request.getSession(false);
+            Object accountId = session == null ? null : session.getAttribute(SESSION_ACCOUNT_ID);
+            boolean accountReplaced = user != null && accountId != null && !user.id.equals(accountId);
+            if (user == null || accountReplaced || user.status == AccountStatus.BLOCKED) {
+                if (session != null) session.invalidate();
                 SecurityContextHolder.clearContext();
-                if (user == null) SecurityConfig.error(response, 401, "Unauthorized", "Session expired", "SESSION_EXPIRED");
+                if (user == null || accountReplaced) SecurityConfig.error(response, 401, "Unauthorized", "Session expired", "SESSION_EXPIRED");
                 else SecurityConfig.error(response, 403, "Forbidden", "Account access revoked", "ACCOUNT_BLOCKED");
                 return;
             }

@@ -40,7 +40,7 @@ export interface LessonView {
   date: string; // YYYY-MM-DD
   status: LessonStatus;
   teacherNote: string | null;
-  recordedBy: number;
+  recordedBy: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -58,7 +58,7 @@ export interface ProgressView {
   type: ProgressType;
   quality: ProgressQuality;
   note: string | null;
-  recordedBy: number;
+  recordedBy: number | null;
   createdAt: string;
   updatedAt: string;
   weeklyPageCount: number;
@@ -77,7 +77,7 @@ export interface StudentTaskView {
   dueDate: string;
   note: string | null;
   completed: boolean;
-  assignedBy: number;
+  assignedBy: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -85,7 +85,7 @@ export interface StudentTaskView {
 export interface NoteView {
   id: number;
   studentId: number;
-  authorId: number;
+  authorId: number | null;
   text: string;
   createdAt: string;
 }

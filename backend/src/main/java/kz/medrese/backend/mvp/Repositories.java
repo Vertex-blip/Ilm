@@ -14,6 +14,9 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.data.domain.Pageable;
 
 interface UserRepository extends JpaRepository<User, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> lockById(@Param("id") Long id);
     List<User> findAllByOrderByIdAsc();
     Optional<User> findByEmail(String email);
     Optional<User> findByRecoveryEmail(String recoveryEmail);

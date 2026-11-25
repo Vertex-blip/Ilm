@@ -11,6 +11,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
@@ -61,15 +62,25 @@ class AuthController {
             audit.record(null, "LOGIN_FAILED", null, null);
             throw new ApiFailure(HttpStatus.UNAUTHORIZED, "Invalid credentials");
         }
-        request.getSession(true);
-        request.changeSessionId();
-        // Login changes authentication state; the next mutation must use a fresh CSRF token.
-        new HttpSessionCsrfTokenRepository().saveToken(null, request, response);
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authenticated);
         SecurityContextHolder.setContext(context);
-        contexts.saveContext(context, request, response);
         User user = auth.current();
+        if (!(authenticated.getPrincipal() instanceof SecurityConfig.LoginPrincipal principal)
+                || !user.id.equals(principal.accountId) || user.status == AccountStatus.BLOCKED) {
+            SecurityContextHolder.clearContext();
+            throw new ApiFailure(HttpStatus.UNAUTHORIZED, "Invalid credentials");
+        }
+        var session = request.getSession(true);
+        request.changeSessionId();
+        session.setAttribute(ActiveAccountFilter.SESSION_ACCOUNT_ID, user.id);
+        // Login changes authentication state; the next mutation must use a fresh CSRF token.
+        new HttpSessionCsrfTokenRepository().saveToken(null, request, response);
+        var storedPrincipal = SecurityConfig.userDetails(user);
+        if (storedPrincipal instanceof CredentialsContainer credentials) credentials.eraseCredentials();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                storedPrincipal, null, storedPrincipal.getAuthorities()));
+        contexts.saveContext(context, request, response);
         audit.record(user.id, "LOGIN_SUCCESS", "USER", user.id);
         return AuthService.view(user);
     }
